@@ -31,15 +31,11 @@ DATA_REL_MIN_MOD_LEVEL = "burnminpower"
 DATA_MAX_REL_MOD_LEVEL_SETTING = "burnmaxpower"
 DATA_SERVICE_CODE_NUMBER = "servicecodenumber"
 
-DEFAULT_MINIMUM_POWER = 20
-
 _LOGGER: logging.Logger = logging.getLogger(__name__)
 
 
 class SatEmsMqttCoordinator(SatMqttCoordinator):
     """Class to manage to fetch data from an EMS-ESP gateway using MQTT."""
-
-    _requested_maximum_power: Optional[int] = None
 
     @staticmethod
     def _is_on(value: Any) -> bool:
@@ -201,12 +197,6 @@ class SatEmsMqttCoordinator(SatMqttCoordinator):
     async def async_set_control_thermostat_setpoint(self, value: float) -> None:
         # Not supported (yet)
         await super().async_set_control_thermostat_setpoint(value)
-
-    async def _async_release(self) -> None:
-        """Release heating without changing the configured maximum power."""
-        self._requested_maximum_power = None
-
-        await super()._async_release()
 
     async def _async_keep_released(self) -> None:
         """Repeat the off setpoint, as EMS boilers drop a flow setpoint that is not refreshed."""
