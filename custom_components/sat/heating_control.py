@@ -295,6 +295,8 @@ class SatHeatingControl:
 
             if self.control_mode == CycleControlMode.PWM:
                 self._compute_pwm_control_setpoint(demand.requested_setpoint)
+                # Also bound retained setpoints during ignition or missing telemetry.
+                self._control_setpoint = min(self._control_setpoint, self._config.limits.maximum_setpoint)
 
             if self.control_mode == CycleControlMode.CONTINUOUS:
                 self._compute_continuous_control_setpoint(demand.requested_setpoint)

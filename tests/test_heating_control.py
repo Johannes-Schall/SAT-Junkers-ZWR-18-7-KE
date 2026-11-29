@@ -13,6 +13,7 @@ from custom_components.sat.const import (
     CONF_FLOW_SETPOINT_OFFSET_CELSIUS,
     CONF_FORCE_PULSE_WIDTH_MODULATION,
     CONF_HEATING_SYSTEM,
+    CONF_MAXIMUM_SETPOINT,
     CONF_MINIMUM_SETPOINT,
     CONF_MODE,
     CONF_MODULATION_SUPPRESSION_DELAY_SECONDS,
@@ -918,3 +919,49 @@ async def test_backend_that_never_returns_does_not_block_the_next_command(heatin
     await heating_control.async_release()
 
     assert coordinator.released is True
+
+@pytest.mark.parametrize(
+    ("flow_temperature", "previous_setpoint", "hold_setpoint", "ignition_elapsed", "expected"),
+    [
+        (80.0, 45.0, None, 21.0, 68.0),  # Suppression must not exceed the limit.
+        (60.0, 45.0, None, 21.0, 59.0),  # Normal suppression is unchanged.
+        (70.0, 75.0, 75.0, 5.0, 68.0),  # Retained ignition hold is bounded.
+    ],
+)
+async def test_pwm_setpoint_respects_configured_maximum(
+    hass, coordinator, monkeypatch, flow_temperature, previous_setpoint,
+    hold_setpoint, ignition_elapsed, expected,
+):
+    _update_coordinator_config(coordinator)
+    config = SatConfig(
+        entry_id=coordinator._config.entry_id,
+        data=coordinator._config.data,
+        options={
+            **coordinator._config.options,
+            CONF_MAXIMUM_SETPOINT: 68.0,
+            CONF_FORCE_PULSE_WIDTH_MODULATION: True,
+        },
+    )
+    coordinator._config = config
+    heating_control = SatHeatingControl(hass=hass, coordinator=coordinator, config=config)
+    _enable_pwm(heating_control, PWMStatus.ON)
+    monkeypatch.setattr(heating_control._pwm, "update", lambda *args, **kwargs: None)
+    await coordinator.async_set_heater_state(HeaterState.ON)
+    await coordinator.async_set_boiler_temperature(flow_temperature)
+    heating_control._control_setpoint = previous_setpoint
+    heating_control._flame_off_hold_setpoint = hold_setpoint
+    monkeypatch.setattr(heating_control, "_elapsed_since_flame_on", lambda: ignition_elapsed)
+
+    command = AsyncMock(wraps=coordinator.async_set_control_setpoint)
+    monkeypatch.setattr(coordinator, "async_set_control_setpoint", command)
+    await heating_control.update(_make_demand(40.0))
+
+    assert heating_control.control_setpoint == expected
+    command.assert_awaited_once_with(expected)
+
+
+async def test_pwm_off_setpoint_remains_minimum_with_maximum_limit(heating_control, coordinator, monkeypatch):
+    _enable_pwm(heating_control, PWMStatus.OFF)
+    monkeypatch.setattr(heating_control._pwm, "update", lambda *args, **kwargs: None)
+    await heating_control.update(_make_demand(40.0))
+    assert heating_control.control_setpoint == MINIMUM_SETPOINT
