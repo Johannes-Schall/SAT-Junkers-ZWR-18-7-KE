@@ -4,12 +4,20 @@ The readings are from the November 29 trial. Polling and command timestamps
 are approximate; this is an open-loop replay, not a thermodynamic simulation.
 """
 from dataclasses import replace
+import json
+from unittest.mock import AsyncMock
 
 import pytest
 from homeassistant.components.climate import HVACMode
+from homeassistant.core import State
 
 from custom_components.sat.const import (
+    CONF_DEVICE,
+    CONF_EMS_BOILER_MODEL,
+    CONF_MODE,
+    CONF_MQTT_TOPIC,
     CONF_FORCE_PULSE_WIDTH_MODULATION,
+    EMS_BOILER_MODEL_JUNKERS_ZWR_18_7_KE,
     CONF_MAXIMUM_SETPOINT,
     CONF_PWM_HEAT_INTERVALS,
     CONF_PWM_MINIMUM_OFF_SECONDS,
@@ -17,6 +25,8 @@ from custom_components.sat.const import (
     MINIMUM_SETPOINT,
 )
 from custom_components.sat.coordinator.fake import SatFakeCoordinator
+from custom_components.sat.coordinator.mqtt.ems import SatEmsMqttCoordinator
+from custom_components.sat.entry_data import SatMode
 from custom_components.sat.device import DeviceState
 from custom_components.sat.heating_control import HeatingDemand, SatHeatingControl
 from custom_components.sat.helpers import timestamp
@@ -162,3 +172,86 @@ async def test_interval_pwm_no_ignition_timeout(hass, monkeypatch):
     assert await trace.step(599, 26, False) == 68
     assert await trace.step(600, 26, False) == MINIMUM_SETPOINT
     assert await trace.step(780, 26, False) == MINIMUM_SETPOINT
+
+async def test_interval_pwm_restart_does_not_immediately_reignite(hass, monkeypatch):
+    trace = interval_trace(hass, monkeypatch)
+    monkeypatch.setattr("custom_components.sat.interval_pwm.timestamp", lambda: trace.start)
+    trace.control.restore(State("climate.test", "heat", {
+        "setpoint": 68, "pulse_width_modulation_state": "ON",
+    }))
+    assert await trace.step(0, 55, False, 68) == MINIMUM_SETPOINT
+    assert await trace.step(899, 26, False, 68) == MINIMUM_SETPOINT
+    assert await trace.step(900, 26, False, 68) == 68
+
+
+async def test_interval_pwm_ems_commands_follow_actual_burn_and_preserve_dhw(hass, monkeypatch):
+    config = make_config(
+        data={CONF_MODE: SatMode.MQTT_EMS, CONF_DEVICE: "ems-esp", CONF_MQTT_TOPIC: "ems-esp"},
+        options={
+            CONF_EMS_BOILER_MODEL: EMS_BOILER_MODEL_JUNKERS_ZWR_18_7_KE,
+            CONF_MAXIMUM_SETPOINT: 68.0,
+            CONF_PWM_HEAT_INTERVALS: True,
+        },
+    )
+    monkeypatch.setattr("custom_components.sat.coordinator.mqtt.Store", lambda *a, **kw: AsyncMock())
+    coordinator = SatEmsMqttCoordinator(hass, config)
+    coordinator.data.update({"burnmaxpower": 37, "tapwateractive": "off", "dhw/charging": "off", "dhw/active": "off"})
+    commands = AsyncMock()
+    monkeypatch.setattr(coordinator, "_publish_command", commands)
+    control = SatHeatingControl(hass, coordinator, config)
+    start = timestamp()
+
+    async def step(seconds, flow, flame, dhw=False):
+        coordinator.data.update({
+            "curflowtemp": flow, "burngas": "on" if flame else "off",
+            "heatingactive": "on" if flame and not dhw else "off",
+            "tapwateractive": "on" if dhw else "off",
+            "dhw/active": "on" if dhw else "off",
+        })
+        commands.reset_mock()
+        await control.update(HeatingDemand(
+            timestamp=start + seconds, valves_open=True, hvac_mode=HVACMode.HEAT,
+            requested_setpoint=47.8, outside_temperature=0,
+        ))
+        return [json.loads(call.args[0]) for call in commands.await_args_list]
+
+    assert await step(0, 26.2, False) == [
+        {"cmd": "selflowtemp", "value": 68}, {"cmd": "selburnpow", "value": 37},
+    ]
+    assert await step(10, 26.1, True) == [
+        {"cmd": "selflowtemp", "value": 68}, {"cmd": "selburnpow", "value": 37},
+    ]
+    assert await step(40, 48, False) == [
+        {"cmd": "selflowtemp", "value": 0}, {"cmd": "selburnpow", "value": 0},
+    ]
+    assert await step(220, 30, False) == [
+        {"cmd": "selflowtemp", "value": 0}, {"cmd": "selburnpow", "value": 0},
+    ]
+    assert await step(230, 75, True, dhw=True) == [
+        {"cmd": "selflowtemp", "value": 0},
+    ]
+
+
+async def test_interval_pwm_reduces_restarts_in_simplified_feedback_model(hass, monkeypatch):
+    # Deliberately simplified plant, not a calibrated Junkers model:
+    # 10 s steps, 5 K switching hysteresis, 180 s lockout, initial surge.
+    async def run(trace):
+        flow, flame, command = 26.2, False, MINIMUM_SETPOINT
+        starts, ignition, last_stop = 0, 0, -3600
+        for now in range(0, 3600, 10):
+            if flame:
+                flow += 7.2 if now - ignition <= 30 else 0.7
+                if command <= MINIMUM_SETPOINT or flow > command + 5:
+                    flame, last_stop = False, now
+            else:
+                flow -= min(3, max(0, (flow - 26) * 0.1))
+                if command > MINIMUM_SETPOINT and flow <= command - 5 and now - last_stop >= 180:
+                    flame, ignition = True, now
+                    starts += 1
+            command = await trace.step(now, flow, flame)
+        return starts
+
+    legacy_starts = await run(Trace(hass, monkeypatch))
+    interval_starts = await run(interval_trace(hass, monkeypatch))
+    assert 0 < interval_starts <= 4
+    assert interval_starts < legacy_starts

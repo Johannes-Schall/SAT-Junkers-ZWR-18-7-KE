@@ -10,7 +10,7 @@ from math import ceil, isfinite
 
 from homeassistant.core import State
 
-from .const import MINIMUM_SETPOINT, PWM_IGNITION_TIMEOUT_SECONDS
+from .const import COLD_SETPOINT, MINIMUM_SETPOINT, PWM_IGNITION_TIMEOUT_SECONDS
 from .device import DeviceState
 from .entry_data import PwmConfig
 from .helpers import timestamp
@@ -41,7 +41,11 @@ class HeatIntervalPWM(PWM):
     def restore(self, state: State) -> None:
         """Never resume a possibly interrupted heat interval after restart."""
         self.enable()
-        if state.attributes.get("pulse_width_modulation_state") in ("ON", "OFF"):
+        try:
+            had_heat_request = float(state.attributes.get("setpoint") or 0) > COLD_SETPOINT
+        except (TypeError, ValueError):
+            had_heat_request = False
+        if had_heat_request or state.attributes.get("pulse_width_modulation_state") in ("ON", "OFF"):
             self._status = PWMStatus.OFF
             self._last_update = timestamp()
             self._last_burn_seconds = 0.0
