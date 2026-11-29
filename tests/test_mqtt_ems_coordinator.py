@@ -5,7 +5,15 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from custom_components.sat.const import CONF_DEVICE, CONF_MODE, CONF_MQTT_TOPIC, MINIMUM_SETPOINT, OPTIONS_DEFAULTS
+from custom_components.sat.const import (
+    CONF_DEVICE,
+    CONF_EMS_BOILER_MODEL,
+    CONF_MODE,
+    CONF_MQTT_TOPIC,
+    EMS_BOILER_MODEL_JUNKERS_ZWR_18_7_KE,
+    MINIMUM_SETPOINT,
+    OPTIONS_DEFAULTS,
+)
 from custom_components.sat.coordinator.mqtt.ems import (
     DATA_BOILER_CAPACITY,
     DATA_BOILER_DATA,
@@ -26,9 +34,9 @@ from custom_components.sat.types import HeaterState
 from tests.const import DEFAULT_USER_DATA
 
 
-def _make_config():
+def _make_config(options=None):
     data = {**DEFAULT_USER_DATA, CONF_MODE: SatMode.MQTT_EMS, CONF_DEVICE: "ems-esp", CONF_MQTT_TOPIC: "ems-esp"}
-    return SatConfig(entry_id="ems-test", data=data, options={**OPTIONS_DEFAULTS})
+    return SatConfig(entry_id="ems-test", data=data, options={**OPTIONS_DEFAULTS, **(options or {})})
 
 
 @pytest.fixture
@@ -365,3 +373,74 @@ async def test_nothing_is_restored_from_the_store(coordinator):
     await coordinator.async_setup()
 
     assert dict(coordinator.data) == {}
+
+@pytest.fixture
+def junkers_coordinator(hass, monkeypatch):
+    monkeypatch.setattr("custom_components.sat.coordinator.mqtt.Store", lambda *a, **kw: AsyncMock())
+    coordinator = SatEmsMqttCoordinator(hass, _make_config({
+        CONF_EMS_BOILER_MODEL: EMS_BOILER_MODEL_JUNKERS_ZWR_18_7_KE,
+    }))
+    coordinator.data.update({
+        DATA_MAX_REL_MOD_LEVEL_SETTING: 37,
+        "tapwateractive": "off",
+        "dhw/charging": "off",
+        "dhw/active": "off",
+    })
+    return coordinator
+
+
+def test_junkers_capabilities(junkers_coordinator):
+    assert junkers_coordinator.supports_setpoint_management is True
+    assert junkers_coordinator.supports_relative_modulation is True
+    assert junkers_coordinator.supports_relative_modulation_management is False
+    assert junkers_coordinator.supports_maximum_setpoint_management is False
+
+
+async def test_junkers_requests_flow_and_selected_power(junkers_coordinator, monkeypatch):
+    calls = _commands(monkeypatch, junkers_coordinator)
+    await junkers_coordinator.async_set_control_setpoint(55)
+    junkers_coordinator.data.update({DATA_MAX_REL_MOD_LEVEL_SETTING: 45})
+    await junkers_coordinator.async_set_control_setpoint(51.9)
+    assert calls == [
+        {"cmd": "selflowtemp", "value": 55}, {"cmd": "selburnpow", "value": 37},
+        {"cmd": "selflowtemp", "value": 52}, {"cmd": "selburnpow", "value": 45},
+    ]
+
+
+async def test_junkers_release_and_keep_released(junkers_coordinator, monkeypatch):
+    calls = _commands(monkeypatch, junkers_coordinator)
+    junkers_coordinator._mark_online()
+    await junkers_coordinator.async_release()
+    await junkers_coordinator.async_release()
+    assert calls == [{"cmd": "selflowtemp", "value": 0}, {"cmd": "selburnpow", "value": 0}] * 2
+
+
+async def test_junkers_preserves_device_limits(junkers_coordinator, monkeypatch):
+    calls = _commands(monkeypatch, junkers_coordinator)
+    await junkers_coordinator.async_set_control_max_relative_modulation(100)
+    await junkers_coordinator.async_set_control_max_setpoint(55)
+    assert calls == []
+
+
+@pytest.mark.parametrize("activity", ["tapwateractive", "dhw/charging", "dhw/active"])
+async def test_junkers_does_not_override_hot_water_power(junkers_coordinator, monkeypatch, activity):
+    calls = _commands(monkeypatch, junkers_coordinator)
+    junkers_coordinator.data.update({activity: "on"})
+    await junkers_coordinator.async_set_control_setpoint(55)
+    await junkers_coordinator.async_set_control_setpoint(MINIMUM_SETPOINT)
+    assert calls == [{"cmd": "selflowtemp", "value": 55}, {"cmd": "selflowtemp", "value": 0}]
+
+
+async def test_junkers_requires_explicit_dhw_status(junkers_coordinator, monkeypatch):
+    calls = _commands(monkeypatch, junkers_coordinator)
+    junkers_coordinator.data.pop("dhw/active")
+    await junkers_coordinator.async_set_control_setpoint(55)
+    assert calls == [{"cmd": "selflowtemp", "value": 55}]
+
+
+@pytest.mark.parametrize("limit", [None, 0, 101])
+async def test_junkers_invalid_power_limit_requests_off(junkers_coordinator, monkeypatch, limit):
+    calls = _commands(monkeypatch, junkers_coordinator)
+    junkers_coordinator.data.update({DATA_MAX_REL_MOD_LEVEL_SETTING: limit})
+    await junkers_coordinator.async_set_control_setpoint(55)
+    assert calls == [{"cmd": "selflowtemp", "value": 0}, {"cmd": "selburnpow", "value": 0}]

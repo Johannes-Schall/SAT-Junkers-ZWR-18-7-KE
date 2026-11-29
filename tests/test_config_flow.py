@@ -10,6 +10,10 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.sat.config_flow import SatFlowHandler
 from custom_components.sat.const import (
     CONF_AUTOMATIC_GAINS,
+    CONF_EMS_BOILER_MODEL,
+    CONF_MODE,
+    EMS_BOILER_MODEL_DEFAULT,
+    EMS_BOILER_MODEL_JUNKERS_ZWR_18_7_KE,
     CONF_HEATING_SYSTEM,
     CONF_INSIDE_SENSOR_ENTITY_ID,
     CONF_NAME,
@@ -122,3 +126,25 @@ def test_window_close_delay_is_translated_in_every_language():
 
         assert step["data"]["window_minimum_closed_time"], file.stem
         assert step["data_description"]["window_minimum_closed_time"], file.stem
+
+def test_ems_boiler_model_is_opt_in():
+    assert make_config(data={CONF_MODE: SatMode.MQTT_EMS}).ems_boiler_model == EMS_BOILER_MODEL_DEFAULT
+    assert make_config(
+        data={CONF_MODE: SatMode.MQTT_EMS},
+        options={CONF_EMS_BOILER_MODEL: EMS_BOILER_MODEL_JUNKERS_ZWR_18_7_KE},
+    ).ems_boiler_model == EMS_BOILER_MODEL_JUNKERS_ZWR_18_7_KE
+
+
+async def test_general_options_offer_model_for_ems_only(hass):
+    for mode in (SatMode.MQTT_EMS, SatMode.FAKE):
+        entry = MockConfigEntry(domain=DOMAIN, data={**DEFAULT_USER_DATA, CONF_MODE: mode}, options={})
+        with patch("custom_components.sat.async_setup_entry", return_value=True):
+            await hass.config_entries.async_add(entry)
+            await hass.async_block_till_done()
+            result = await hass.config_entries.options.async_init(entry.entry_id)
+            result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "general"})
+        defaults = {str(key): key.default() for key in result["data_schema"].schema}
+        if mode == SatMode.MQTT_EMS:
+            assert defaults[CONF_EMS_BOILER_MODEL] == EMS_BOILER_MODEL_DEFAULT
+        else:
+            assert CONF_EMS_BOILER_MODEL not in defaults

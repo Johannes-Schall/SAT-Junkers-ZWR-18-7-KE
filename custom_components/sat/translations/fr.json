@@ -238,6 +238,7 @@
       },
       "general": {
         "data": {
+          "ems_boiler_model": "Modèle de chaudière (EMS-ESP)",
           "derivative": "Dérivé (kD)",
           "heating_curve_coefficient": "Coefficient de la Courbe de Chauffage",
           "integral": "Intégral (kI)",
@@ -247,6 +248,7 @@
           "heating_mode": "Mode chauffage"
         },
         "data_description": {
+          "ems_boiler_model": "Sélectionnez uniquement le modèle exact ; le réglage par défaut conserve le comportement standard d’EMS-ESP.",
           "derivative": "Le terme dérivé (kD) dans le régulateur PID, responsable de l'atténuation des dépassements.",
           "heating_curve_coefficient": "Le coefficient utilisé pour ajuster la courbe de chauffage.",
           "integral": "Le terme intégral (kI) dans le régulateur PID, responsable de la réduction de l'erreur en régime permanent.",

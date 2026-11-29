@@ -136,6 +136,10 @@ class SatConfig:
         return self.data.get(CONF_MANUFACTURER)
 
     @property
+    def ems_boiler_model(self) -> str:
+        return self.options.get(CONF_EMS_BOILER_MODEL, EMS_BOILER_MODEL_DEFAULT)
+
+    @property
     def mqtt_topic(self) -> Optional[str]:
         return self.data.get(CONF_MQTT_TOPIC)
 

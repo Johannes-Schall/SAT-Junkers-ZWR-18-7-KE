@@ -238,6 +238,7 @@
       },
       "general": {
         "data": {
+          "ems_boiler_model": "Ketelmodel (EMS-ESP)",
           "derivative": "Afgeleide (kD)",
           "heating_curve_coefficient": "Coëfficiënt van de Verwarmingscurve",
           "integral": "Integraal (kI)",
@@ -247,6 +248,7 @@
           "heating_mode": "Verwarmingsmodus"
         },
         "data_description": {
+          "ems_boiler_model": "Selecteer alleen het exacte ketelmodel; standaard behoudt het normale EMS-ESP-gedrag.",
           "derivative": "De afgeleide term (kD) in de PID-regelaar, verantwoordelijk voor het verminderen van overshoot.",
           "heating_curve_coefficient": "De coëfficiënt die wordt gebruikt om de verwarmingscurve aan te passen.",
           "integral": "De integraalterm (kI) in de PID-regelaar, verantwoordelijk voor het verminderen van de blijvende fout.",

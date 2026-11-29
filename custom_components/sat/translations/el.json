@@ -238,6 +238,7 @@
       },
       "general": {
         "data": {
+          "ems_boiler_model": "Μοντέλο λέβητα (EMS-ESP)",
           "derivative": "Παράγωγος (kD)",
           "heating_curve_coefficient": "Συντελεστής Καμπύλης Θέρμανσης",
           "integral": "Ολοκληρωτικός (kI)",
@@ -247,6 +248,7 @@
           "heating_mode": "Λειτουργία Θέρμανσης"
         },
         "data_description": {
+          "ems_boiler_model": "Επιλέξτε μόνο το ακριβές μοντέλο λέβητα. Η προεπιλογή διατηρεί την τυπική συμπεριφορά EMS-ESP.",
           "derivative": "Ο παράγωγος όρος (kD) του PID.",
           "heating_curve_coefficient": "Συντελεστής για ρύθμιση της καμπύλης θέρμανσης.",
           "integral": "Ο ολοκληρωτικός όρος (kI) του PID.",

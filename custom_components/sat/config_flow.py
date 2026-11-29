@@ -644,6 +644,14 @@ class SatOptionsFlowHandler(config_entries.OptionsFlow):
                 ])
             )
 
+        if self._config_entry.data.get(CONF_MODE) == SatMode.MQTT_EMS:
+            schema[vol.Required(CONF_EMS_BOILER_MODEL, default=options[CONF_EMS_BOILER_MODEL])] = selector.SelectSelector(
+                selector.SelectSelectorConfig(mode=SelectSelectorMode.DROPDOWN, options=[
+                    selector.SelectOptionDict(value=EMS_BOILER_MODEL_DEFAULT, label="EMS-ESP (default)"),
+                    selector.SelectOptionDict(value=EMS_BOILER_MODEL_JUNKERS_ZWR_18_7_KE, label="Junkers ZWR 18-7 KE"),
+                ])
+            )
+
         schema[vol.Required(CONF_MAXIMUM_SETPOINT, default=maximum_setpoint)] = selector.NumberSelector(
             selector.NumberSelectorConfig(min=10, max=100, step=1, unit_of_measurement="°C")
         )

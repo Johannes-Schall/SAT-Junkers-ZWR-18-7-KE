@@ -238,6 +238,7 @@
       },
       "general": {
         "data": {
+          "ems_boiler_model": "Modello di caldaia (EMS-ESP)",
           "derivative": "Derivata (kD)",
           "heating_curve_coefficient": "Coefficiente della Curva di Riscaldamento",
           "integral": "Integrale (kI)",
@@ -247,6 +248,7 @@
           "heating_mode": "Modalità riscaldamento"
         },
         "data_description": {
+          "ems_boiler_model": "Selezionare solo il modello esatto; l’opzione predefinita mantiene il comportamento standard di EMS-ESP.",
           "derivative": "Il termine derivato (kD) nel controllore PID, responsabile della mitigazione del superamento.",
           "heating_curve_coefficient": "Il coefficiente utilizzato per regolare la curva di riscaldamento.",
           "integral": "Il termine integrale (kI) nel controllore PID, responsabile della riduzione dell'errore in stato stazionario.",

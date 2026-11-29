@@ -4,7 +4,7 @@ import logging
 from typing import Any, Optional
 
 from . import SatMqttCoordinator
-from ...const import MINIMUM_SETPOINT
+from ...const import EMS_BOILER_MODEL_JUNKERS_ZWR_18_7_KE, MINIMUM_SETPOINT
 from ...helpers import float_value
 from ...types import HeaterState
 
@@ -31,11 +31,19 @@ DATA_REL_MIN_MOD_LEVEL = "burnminpower"
 DATA_MAX_REL_MOD_LEVEL_SETTING = "burnmaxpower"
 DATA_SERVICE_CODE_NUMBER = "servicecodenumber"
 
+DEFAULT_MINIMUM_POWER = 20
+
 _LOGGER: logging.Logger = logging.getLogger(__name__)
 
 
 class SatEmsMqttCoordinator(SatMqttCoordinator):
     """Class to manage to fetch data from an EMS-ESP gateway using MQTT."""
+
+    _requested_maximum_power: Optional[int] = None
+
+    @property
+    def _uses_junkers_heat_demand(self) -> bool:
+        return self._config.ems_boiler_model == EMS_BOILER_MODEL_JUNKERS_ZWR_18_7_KE
 
     @staticmethod
     def _is_on(value: Any) -> bool:
@@ -55,7 +63,7 @@ class SatEmsMqttCoordinator(SatMqttCoordinator):
 
     @property
     def supports_maximum_setpoint_management(self) -> bool:
-        return False
+        return not self._uses_junkers_heat_demand
 
     @property
     def supports_relative_modulation(self) -> bool:
@@ -63,7 +71,7 @@ class SatEmsMqttCoordinator(SatMqttCoordinator):
 
     @property
     def supports_relative_modulation_management(self) -> bool:
-        return False
+        return not self._uses_junkers_heat_demand
 
     @property
     def active(self) -> bool:
@@ -181,7 +189,12 @@ class SatEmsMqttCoordinator(SatMqttCoordinator):
         await self._publish_command(f'{{"cmd": "{DATA_SELECTED_BURNER_POWER}", "value": {selected_power}}}')
 
     async def async_set_control_setpoint(self, value: float) -> None:
-        await self._async_publish_heating_demand(0 if value <= MINIMUM_SETPOINT else int(round(value)))
+        flow_temperature = 0 if value <= MINIMUM_SETPOINT else int(round(value))
+        if self._uses_junkers_heat_demand:
+            await self._async_publish_heating_demand(flow_temperature)
+        else:
+            await self._publish_command(f'{{"cmd": "selflowtemp", "value": {flow_temperature}}}')
+
         await super().async_set_control_setpoint(value)
 
     async def async_set_control_hot_water_setpoint(self, value: float) -> None:
@@ -198,21 +211,45 @@ class SatEmsMqttCoordinator(SatMqttCoordinator):
         # Not supported (yet)
         await super().async_set_control_thermostat_setpoint(value)
 
+    async def _async_release(self) -> None:
+        """Release heating and reset the standard modulation command cache."""
+        self._requested_maximum_power = None
+        await super()._async_release()
+
     async def _async_keep_released(self) -> None:
         """Repeat the off setpoint, as EMS boilers drop a flow setpoint that is not refreshed."""
-        await self._async_publish_heating_demand(0)
+        if self._uses_junkers_heat_demand:
+            await self._async_publish_heating_demand(0)
+        else:
+            await self._publish_command('{"cmd": "selflowtemp", "value": 0}')
 
     async def async_set_heater_state(self, state: HeaterState) -> None:
-        """Heat demand is sent through the flow setpoint and selected power."""
+        """Heat demand is sent through the setpoint command."""
         await super().async_set_heater_state(state)
 
     async def async_set_control_max_relative_modulation(self, value: int) -> None:
-        # Keep the boiler's existing maximum power setting.
-        return
+        if self._uses_junkers_heat_demand:
+            # Preserve the configured heating power on this model.
+            return
+
+        minimum_power = self.minimum_relative_modulation_value or DEFAULT_MINIMUM_POWER
+        maximum_power = max(value, int(minimum_power))
+        reported_power = self.maximum_relative_modulation_value
+
+        if maximum_power != self._requested_maximum_power or (reported_power is not None and reported_power != maximum_power):
+            await self._publish_command(f'{{"cmd": "burnmaxpower", "value": {maximum_power}}}')
+            self._requested_maximum_power = maximum_power
+
+        await super().async_set_control_max_relative_modulation(value)
 
     async def async_set_control_max_setpoint(self, value: float) -> None:
-        # Keep the boiler's existing maximum heating temperature setting.
-        return
+        if self._uses_junkers_heat_demand:
+            # Preserve the configured maximum heating temperature on this model.
+            return
+
+        await self._publish_command(f'{{"cmd": "heatingtemp", "value": {value}}}')
+
+        await super().async_set_control_max_setpoint(value)
 
     def _get_topic_for_subscription(self, key: str) -> str:
         return f"{self._topic}/{key}"

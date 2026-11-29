@@ -238,6 +238,7 @@
       },
       "general": {
         "data": {
+          "ems_boiler_model": "Thermenmodell (EMS-ESP)",
           "derivative": "Ableitung (kD)",
           "heating_curve_coefficient": "Koeffizient der Heizkurve",
           "integral": "Integral (kI)",
@@ -247,6 +248,7 @@
           "heating_mode": "Heizbetrieb"
         },
         "data_description": {
+          "ems_boiler_model": "Nur für das genaue Gerätemodell auswählen; Standard behält das bisherige EMS-ESP-Verhalten bei.",
           "derivative": "Der Ableitungsterm (kD) im PID-Regler, verantwortlich für die Minderung von Überschwingen.",
           "heating_curve_coefficient": "Der Koeffizient, der zur Anpassung der Heizkurve verwendet wird.",
           "integral": "Der Integral term (kI) im PID-Regler, verantwortlich für die Reduzierung des stationären Fehlers.",

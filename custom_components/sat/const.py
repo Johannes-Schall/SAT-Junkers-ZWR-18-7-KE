@@ -52,6 +52,9 @@ CONF_NAME = "name"
 CONF_DEVICE = "device"
 CONF_THERMOSTAT = "thermostat"
 CONF_MANUFACTURER = "manufacturer"
+CONF_EMS_BOILER_MODEL = "ems_boiler_model"
+EMS_BOILER_MODEL_DEFAULT = "default"
+EMS_BOILER_MODEL_JUNKERS_ZWR_18_7_KE = "junkers_zwr_18_7_ke"
 CONF_ERROR_MONITORING = "error_monitoring"
 CONF_CYCLES_PER_HOUR = "cycles_per_hour"
 CONF_SIMULATED_HEATING = "simulated_heating"
@@ -128,6 +131,7 @@ OPTIONS_DEFAULTS = {
     CONF_INTEGRAL: "0",
     CONF_DERIVATIVE: "6000",
     CONF_ERROR_MONITORING: False,
+    CONF_EMS_BOILER_MODEL: EMS_BOILER_MODEL_DEFAULT,
 
     # Cycle limits and automatic tuning.
     CONF_CYCLES_PER_HOUR: 4,

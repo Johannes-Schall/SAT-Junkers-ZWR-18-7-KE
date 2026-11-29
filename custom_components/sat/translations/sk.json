@@ -238,6 +238,7 @@
       },
       "general": {
         "data": {
+          "ems_boiler_model": "Model kotla (EMS-ESP)",
           "derivative": "Derivačná (kD)",
           "heating_curve_coefficient": "Koeficient vykurovacej krivky",
           "integral": "Integračná (kI)",
@@ -247,6 +248,7 @@
           "heating_mode": "Režim vykurovania"
         },
         "data_description": {
+          "ems_boiler_model": "Vyberte iba presný model kotla; predvolená možnosť zachová štandardné správanie EMS-ESP.",
           "derivative": "Odvodený člen (kD) v PID regulátore, zodpovedný za zmiernenie prekročenia.",
           "heating_curve_coefficient": "Koeficient použitý na úpravu vykurovacej krivky.",
           "integral": "Integrálny člen (kI) v regulátore PID, zodpovedný za zníženie chyby v ustálenom stave.",

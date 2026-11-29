@@ -238,6 +238,7 @@
       },
       "general": {
         "data": {
+          "ems_boiler_model": "Boiler model (EMS-ESP)",
           "derivative": "Derivative (kD)",
           "heating_curve_coefficient": "Heating Curve Coefficient",
           "integral": "Integral (kI)",
@@ -247,6 +248,7 @@
           "heating_mode": "Heating Mode"
         },
         "data_description": {
+          "ems_boiler_model": "Select only the exact boiler model; default retains the standard EMS-ESP behavior.",
           "derivative": "The derivative term (kD) in the PID controller, responsible for mitigating overshooting.",
           "heating_curve_coefficient": "The coefficient used to adjust the heating curve.",
           "integral": "The integral term (kI) in the PID controller, responsible for reducing steady-state error.",
