@@ -63,17 +63,17 @@ class Trace:
 
 
 @pytest.mark.parametrize(
-    ("pre_flow", "request", "ignition_flow", "flow_after_20s"),
+    ("pre_flow", "requested", "ignition_flow", "flow_after_20s"),
     [(28.6, 43.7, 30.0, 43.5), (26.2, 47.8, 26.1, 40.5)],
 )
-async def test_legacy_pwm_ignition_replay(hass, monkeypatch, pre_flow, request, ignition_flow, flow_after_20s):
+async def test_legacy_pwm_ignition_replay(hass, monkeypatch, pre_flow, requested, ignition_flow, flow_after_20s):
     trace = Trace(hass, monkeypatch)
     # At 13:26 the starting request was above room demand; at 14:26 below.
     initial = min(pre_flow + 18, 68)
-    assert await trace.step(0, pre_flow, False, request) == pytest.approx(initial)
-    assert await trace.step(10, ignition_flow, True, request) == pytest.approx(initial)
-    assert await trace.step(20, (ignition_flow + flow_after_20s) / 2, True, request) == pytest.approx(initial)
-    assert await trace.step(30, flow_after_20s, True, request) == pytest.approx(flow_after_20s - 1)
+    assert await trace.step(0, pre_flow, False, requested) == pytest.approx(initial)
+    assert await trace.step(10, ignition_flow, True, requested) == pytest.approx(initial)
+    assert await trace.step(20, (ignition_flow + flow_after_20s) / 2, True, requested) == pytest.approx(initial)
+    assert await trace.step(30, flow_after_20s, True, requested) == pytest.approx(flow_after_20s - 1)
 
 
 async def test_legacy_pwm_reasserts_heat_after_short_burn(hass, monkeypatch):
