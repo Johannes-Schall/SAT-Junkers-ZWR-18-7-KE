@@ -843,6 +843,15 @@ class SatOptionsFlowHandler(config_entries.OptionsFlow):
         supports_pwm_options = supports_modulation or mode == SatMode.MQTT_EMS
         if supports_pwm_options:
             schema_entries.append((vol.Required(CONF_FORCE_PULSE_WIDTH_MODULATION, default=options[CONF_FORCE_PULSE_WIDTH_MODULATION]), bool))
+            schema_entries.append((vol.Required(CONF_PWM_HEAT_INTERVALS, default=options[CONF_PWM_HEAT_INTERVALS]), bool))
+            schema_entries.append((
+                vol.Required(CONF_PWM_STARTUP_SECONDS, default=options[CONF_PWM_STARTUP_SECONDS]),
+                selector.NumberSelector(selector.NumberSelectorConfig(min=0, max=180, step=10, unit_of_measurement="s")),
+            ))
+            schema_entries.append((
+                vol.Required(CONF_PWM_MINIMUM_OFF_SECONDS, default=options[CONF_PWM_MINIMUM_OFF_SECONDS]),
+                selector.NumberSelector(selector.NumberSelectorConfig(min=180, max=1800, step=60, unit_of_measurement="s")),
+            ))
 
         if not self._rooms_only:
             schema_entries.append((

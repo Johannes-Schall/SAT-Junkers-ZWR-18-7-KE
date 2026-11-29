@@ -187,6 +187,9 @@
     "step": {
       "advanced": {
         "data": {
+          "pwm_heat_intervals": "PWM por intervalos de calefacción (experimental)",
+          "pwm_startup_seconds": "Arranque tras el encendido",
+          "pwm_minimum_off_seconds": "Pausa mínima de calefacción",
           "error_monitoring": "Habilitar monitoreo de errores",
           "climate_valve_offset": "Compensación de la Válvula Climática",
           "force_pulse_width_modulation": "Forzar Modulación de Ancho de Pulso",
@@ -211,6 +214,9 @@
           "modulation_suppression_delay_seconds": "Retardo de supresión de modulación"
         },
         "data_description": {
+          "pwm_heat_intervals": "Utiliza un arranque limitado, regulación según demanda y pausas de calefacción.",
+          "pwm_startup_seconds": "Duración del arranque tras detectar la llama (segundos).",
+          "pwm_minimum_off_seconds": "Tiempo mínimo sin demanda entre intervalos (segundos).",
           "climate_valve_offset": "Diferencia de temperatura (objetivo vs actual) para considerar una válvula abierta.",
           "maximum_consumption": "Consumo de gas a la modulación máxima, usado para estimar el consumo.",
           "maximum_relative_modulation": "Limita el porcentaje de modulación de la caldera (0–100) para restringir la potencia máxima.",

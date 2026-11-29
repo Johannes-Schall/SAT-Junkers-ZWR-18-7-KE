@@ -41,6 +41,7 @@ from .helpers import (
 )
 from .manufacturers.geminox import Geminox
 from .pwm import PWM, PWMState
+from .interval_pwm import HeatIntervalPWM
 from .types import BoilerStatus, CycleControlMode, HeaterState, PWMStatus, RelativeModulationState
 
 _LOGGER = logging.getLogger(__name__)
@@ -102,7 +103,11 @@ class SatHeatingControl:
         self._device_tracker: DeviceTracker = DeviceTracker()
         self._boiler_health: BoilerHealthMonitor = BoilerHealthMonitor(config)
 
-        self._pwm: PWM = PWM(config.pwm, config.heating_system)
+        self._pwm: PWM = (
+            HeatIntervalPWM(config.pwm, config.heating_system, config.limits.maximum_setpoint)
+            if config.pwm.heat_intervals and coordinator.supports_setpoint_management
+            else PWM(config.pwm, config.heating_system)
+        )
         self._cycle_tracker: CycleTracker = CycleTracker(self._hass, self._cycles)
 
         self._control_setpoint: float = MINIMUM_SETPOINT
@@ -137,6 +142,9 @@ class SatHeatingControl:
 
     def disable_pwm(self) -> None:
         """Disable Pulse Width Modulation."""
+        if isinstance(self._pwm, HeatIntervalPWM):
+            _LOGGER.info("Heat interval PWM is selected in the options; disable it there.")
+            return
         self._pwm.disable()
         self._reset_pwm_disable_guards()
 
@@ -171,7 +179,7 @@ class SatHeatingControl:
         if self._coordinator.hot_water_active:
             return RelativeModulationState.HOT_WATER
 
-        if self._pwm.enabled:
+        if self._pwm.enabled and not isinstance(self._pwm, HeatIntervalPWM):
             return RelativeModulationState.OFF
 
         if self._coordinator.setpoint is None or self._coordinator.setpoint <= MINIMUM_SETPOINT:
@@ -269,7 +277,16 @@ class SatHeatingControl:
         self._last_outside_temperature = demand.outside_temperature
         self._record_requested_setpoint(demand)
 
-        if demand.heater_state == HeaterState.ON:
+        if isinstance(self._pwm, HeatIntervalPWM):
+            self._pwm.enable()
+            if demand.heater_state == HeaterState.ON:
+                self._pwm.update(self._coordinator.state, demand.requested_setpoint, demand.timestamp)
+                self._control_setpoint = self._pwm.control_setpoint(demand.requested_setpoint, demand.timestamp)
+            else:
+                self._pwm.suspend(demand.timestamp)
+                self._control_setpoint = MINIMUM_SETPOINT
+            self._compute_relative_modulation_value()
+        elif demand.heater_state == HeaterState.ON:
             if self._pulse_width_modulation_forced:
                 self._pwm.enable()
             elif demand.requested_setpoint >= self._config.limits.maximum_setpoint:
@@ -345,6 +362,9 @@ class SatHeatingControl:
 
         sample = event.data.get("sample")
         self._boiler_health.record_cycle(cycle, sample.outside_temperature if sample is not None else None)
+
+        if isinstance(self._pwm, HeatIntervalPWM):
+            return
 
         if not self._config.overshoot_protection and cycle.control_mode == CycleControlMode.CONTINUOUS:
             return

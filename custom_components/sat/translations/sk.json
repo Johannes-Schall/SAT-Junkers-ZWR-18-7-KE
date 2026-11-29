@@ -187,6 +187,9 @@
     "step": {
       "advanced": {
         "data": {
+          "pwm_heat_intervals": "PWM s vykurovacími intervalmi (experimentálne)",
+          "pwm_startup_seconds": "Štart po zapálení",
+          "pwm_minimum_off_seconds": "Minimálna prestávka vykurovania",
           "error_monitoring": "Povoliť monitorovanie chýb",
           "climate_valve_offset": "Offset klimatizačného ventilu",
           "force_pulse_width_modulation": "Vynútená modulácia šírky impulzu",
@@ -211,6 +214,9 @@
           "modulation_suppression_delay_seconds": "Oneskorenie potlačenia modulácie"
         },
         "data_description": {
+          "pwm_heat_intervals": "Používa obmedzený štart, reguláciu podľa požiadavky a prestávky vykurovania.",
+          "pwm_startup_seconds": "Trvanie štartu po zistení plameňa (sekundy).",
+          "pwm_minimum_off_seconds": "Minimálny čas bez požiadavky medzi intervalmi (sekundy).",
           "climate_valve_offset": "Rozdiel teplôt (cieľ vs aktuálna) na považovanie ventilu za otvorený.",
           "maximum_consumption": "Spotreba plynu pri maximálnej modulácii, používa sa na odhad spotreby.",
           "maximum_relative_modulation": "Obmedzí percento modulácie kotla (0–100) na zníženie maximálneho výkonu.",

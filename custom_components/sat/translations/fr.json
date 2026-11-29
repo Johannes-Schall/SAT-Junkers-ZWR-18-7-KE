@@ -187,6 +187,9 @@
     "step": {
       "advanced": {
         "data": {
+          "pwm_heat_intervals": "PWM par intervalles de chauffage (expérimental)",
+          "pwm_startup_seconds": "Démarrage après allumage",
+          "pwm_minimum_off_seconds": "Pause de chauffage minimale",
           "error_monitoring": "Activer la surveillance des erreurs",
           "climate_valve_offset": "Décalage de la vanne climatique",
           "force_pulse_width_modulation": "Forcer la Modulation de Largeur d'Impulsion",
@@ -211,6 +214,9 @@
           "modulation_suppression_delay_seconds": "Délai de suppression de modulation"
         },
         "data_description": {
+          "pwm_heat_intervals": "Utilise un démarrage limité, une régulation selon la demande et des pauses de chauffage.",
+          "pwm_startup_seconds": "Durée du démarrage après détection de la flamme (secondes).",
+          "pwm_minimum_off_seconds": "Durée minimale sans demande entre intervalles (secondes).",
           "climate_valve_offset": "Écart de température (cible vs actuelle) pour considérer une vanne ouverte.",
           "maximum_consumption": "Consommation de gaz à la modulation maximale, utilisée pour estimer la consommation.",
           "maximum_relative_modulation": "Limite le pourcentage de modulation de la chaudière (0–100) pour plafonner la puissance.",

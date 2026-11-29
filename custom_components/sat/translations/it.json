@@ -187,6 +187,9 @@
     "step": {
       "advanced": {
         "data": {
+          "pwm_heat_intervals": "PWM a intervalli di riscaldamento (sperimentale)",
+          "pwm_startup_seconds": "Avvio dopo l’accensione",
+          "pwm_minimum_off_seconds": "Pausa minima di riscaldamento",
           "error_monitoring": "Abilita monitoraggio errori",
           "climate_valve_offset": "Offset della Valvola Climatica",
           "force_pulse_width_modulation": "Forzare la Modulazione di Larghezza di Impulso",
@@ -211,6 +214,9 @@
           "modulation_suppression_delay_seconds": "Ritardo soppressione della modulazione"
         },
         "data_description": {
+          "pwm_heat_intervals": "Usa un avvio limitato, la regolazione in base alla richiesta e pause di riscaldamento.",
+          "pwm_startup_seconds": "Durata dell’avvio dopo il rilevamento della fiamma (secondi).",
+          "pwm_minimum_off_seconds": "Tempo minimo senza richiesta tra intervalli (secondi).",
           "climate_valve_offset": "Differenza di temperatura (target vs attuale) per considerare una valvola aperta.",
           "maximum_consumption": "Consumo di gas alla modulazione massima, usato per stimare i consumi.",
           "maximum_relative_modulation": "Limita la percentuale di modulazione della caldaia (0–100) per ridurre la potenza massima.",

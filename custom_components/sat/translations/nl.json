@@ -187,6 +187,9 @@
     "step": {
       "advanced": {
         "data": {
+          "pwm_heat_intervals": "PWM met verwarmingsintervallen (experimenteel)",
+          "pwm_startup_seconds": "Startfase na ontsteking",
+          "pwm_minimum_off_seconds": "Minimale verwarmingspauze",
           "error_monitoring": "Foutbewaking inschakelen",
           "climate_valve_offset": "Offset van Klimaatklep",
           "force_pulse_width_modulation": "Dwing Pulsbreedtemodulatie af",
@@ -211,6 +214,9 @@
           "modulation_suppression_delay_seconds": "Vertraging modulatieonderdrukking"
         },
         "data_description": {
+          "pwm_heat_intervals": "Gebruikt een begrensde start, vraaggestuurde regeling en verwarmingspauzes.",
+          "pwm_startup_seconds": "Duur van de startfase na gedetecteerde ontsteking (seconden).",
+          "pwm_minimum_off_seconds": "Minimale tijd zonder warmtevraag tussen intervallen (seconden).",
           "climate_valve_offset": "Temperatuurverschil (doel vs. huidig) om een klep als open te beschouwen.",
           "maximum_consumption": "Gasverbruik bij maximale modulatie, gebruikt voor verbruiksschatting.",
           "maximum_relative_modulation": "Begrenst het modulatiepercentage van de ketel (0–100) om de maximale output te beperken.",

@@ -57,6 +57,9 @@ class PwmConfig:
     duty_cycle_seconds: int
     maximum_relative_modulation: int
     force_pulse_width_modulation: bool
+    heat_intervals: bool = False
+    startup_seconds: int = 120
+    minimum_off_seconds: int = 600
 
 
 @dataclass(frozen=True)
@@ -245,6 +248,9 @@ class SatConfig:
 
             maximum_relative_modulation=int(self.options.get(CONF_MAXIMUM_RELATIVE_MODULATION)),
             force_pulse_width_modulation=bool(self.options.get(CONF_FORCE_PULSE_WIDTH_MODULATION)),
+            heat_intervals=bool(self.options.get(CONF_PWM_HEAT_INTERVALS, False)),
+            startup_seconds=int(self.options.get(CONF_PWM_STARTUP_SECONDS, 120)),
+            minimum_off_seconds=int(self.options.get(CONF_PWM_MINIMUM_OFF_SECONDS, 600)),
         )
 
     @property

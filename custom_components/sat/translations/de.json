@@ -187,6 +187,9 @@
     "step": {
       "advanced": {
         "data": {
+          "pwm_heat_intervals": "PWM mit Heizintervallen (experimentell)",
+          "pwm_startup_seconds": "Startphase ab Zündung",
+          "pwm_minimum_off_seconds": "Mindest-Heizpause",
           "error_monitoring": "Fehlerüberwachung aktivieren",
           "climate_valve_offset": "Klimaventil-Offset",
           "force_pulse_width_modulation": "Pulsweitenmodulation erzwingen",
@@ -211,6 +214,9 @@
           "modulation_suppression_delay_seconds": "Verzögerung der Modulationsunterdrückung"
         },
         "data_description": {
+          "pwm_heat_intervals": "Verwendet begrenzte Startanforderung, bedarfsgeführte Regelphase und echte Heizpausen; überschreibt die automatische PWM-Umschaltung.",
+          "pwm_startup_seconds": "Dauer der hohen Startanforderung nach erkannter Zündung (Sekunden).",
+          "pwm_minimum_off_seconds": "Mindestdauer ohne Heizanforderung zwischen Heizintervallen (Sekunden).",
           "climate_valve_offset": "Temperaturdifferenz (Soll vs. Ist), ab der ein Ventil als geöffnet gilt.",
           "maximum_consumption": "Gasverbrauch bei maximaler Modulation, zur Verbrauchsschätzung.",
           "maximum_relative_modulation": "Begrenzt die Modulation des Kessels in Prozent (0–100), um die Maximalleistung zu begrenzen.",

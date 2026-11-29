@@ -187,6 +187,9 @@
     "step": {
       "advanced": {
         "data": {
+          "pwm_heat_intervals": "Heat interval PWM (experimental)",
+          "pwm_startup_seconds": "Startup boost after ignition",
+          "pwm_minimum_off_seconds": "Minimum heating pause",
           "error_monitoring": "Enable error monitoring",
           "climate_valve_offset": "Climate valve offset",
           "flame_off_setpoint_offset_celsius": "Flame-off setpoint offset",
@@ -211,6 +214,9 @@
           "thermal_comfort": "Thermal Comfort"
         },
         "data_description": {
+          "pwm_heat_intervals": "Uses a bounded startup request, demand-based regulation and explicit heating pauses; overrides automatic PWM switching.",
+          "pwm_startup_seconds": "Duration of the startup request after detected ignition (seconds).",
+          "pwm_minimum_off_seconds": "Minimum time without heating demand between intervals (seconds).",
           "climate_valve_offset": "Temperature gap (target vs current) required to treat a valve as open.",
           "flame_off_setpoint_offset_celsius": "When the flame is off, hold a temporary setpoint at return temperature + offset (Pulse Width Modulation only).",
           "maximum_consumption": "Gas use at maximum modulation, used for consumption estimation.",
