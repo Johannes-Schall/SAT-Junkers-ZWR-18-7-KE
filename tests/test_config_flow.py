@@ -11,6 +11,11 @@ from custom_components.sat.config_flow import SatFlowHandler
 from custom_components.sat.const import (
     CONF_AUTOMATIC_GAINS,
     CONF_EMS_BOILER_MODEL,
+    CONF_FLAME_OFF_SETPOINT_OFFSET_CELSIUS,
+    CONF_FORCE_PULSE_WIDTH_MODULATION,
+    CONF_MAXIMUM_RELATIVE_MODULATION,
+    CONF_MODULATION_SUPPRESSION_DELAY_SECONDS,
+    CONF_MODULATION_SUPPRESSION_OFFSET_CELSIUS,
     CONF_MODE,
     EMS_BOILER_MODEL_DEFAULT,
     EMS_BOILER_MODEL_JUNKERS_ZWR_18_7_KE,
@@ -148,3 +153,34 @@ async def test_general_options_offer_model_for_ems_only(hass):
             assert defaults[CONF_EMS_BOILER_MODEL] == EMS_BOILER_MODEL_DEFAULT
         else:
             assert CONF_EMS_BOILER_MODEL not in defaults
+
+async def test_advanced_pwm_options_for_ems(hass):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={**DEFAULT_USER_DATA, CONF_MODE: SatMode.MQTT_EMS},
+        options={},
+    )
+    with patch("custom_components.sat.async_setup_entry", return_value=True):
+        await hass.config_entries.async_add(entry)
+        await hass.async_block_till_done()
+        result = await hass.config_entries.options.async_init(
+            entry.entry_id, context={"show_advanced_options": True}
+        )
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {"next_step_id": "advanced"}
+        )
+        defaults = {str(key): key.default() for key in result["data_schema"].schema}
+        assert defaults[CONF_FORCE_PULSE_WIDTH_MODULATION] is False
+        for key in (
+            CONF_FLAME_OFF_SETPOINT_OFFSET_CELSIUS,
+            CONF_MODULATION_SUPPRESSION_DELAY_SECONDS,
+            CONF_MODULATION_SUPPRESSION_OFFSET_CELSIUS,
+        ):
+            assert defaults[key] == OPTIONS_DEFAULTS[key]
+        assert CONF_MAXIMUM_RELATIVE_MODULATION not in defaults
+
+        defaults[CONF_FORCE_PULSE_WIDTH_MODULATION] = True
+        result = await hass.config_entries.options.async_configure(result["flow_id"], defaults)
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert SatConfig(entry_id="test", data=entry.data, options={**OPTIONS_DEFAULTS, **result["data"]}).pwm.force_pulse_width_modulation

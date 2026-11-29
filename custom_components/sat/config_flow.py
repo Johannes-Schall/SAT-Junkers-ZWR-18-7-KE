@@ -838,8 +838,10 @@ class SatOptionsFlowHandler(config_entries.OptionsFlow):
         schema_entries.append((vol.Required(CONF_SOLAR_GAIN_COMPENSATION, default=options[CONF_SOLAR_GAIN_COMPENSATION]), bool))
         schema_entries.append((vol.Required(CONF_SOLAR_GAIN_FREEZE_INTEGRAL, default=options[CONF_SOLAR_GAIN_FREEZE_INTEGRAL]), bool))
 
-        supports_modulation = self._config_entry.data.get(CONF_MODE) in [SatMode.MQTT_OPENTHERM, SatMode.SERIAL, SatMode.SIMULATOR]
-        if supports_modulation:
+        mode = self._config_entry.data.get(CONF_MODE)
+        supports_modulation = mode in [SatMode.MQTT_OPENTHERM, SatMode.SERIAL, SatMode.SIMULATOR]
+        supports_pwm_options = supports_modulation or mode == SatMode.MQTT_EMS
+        if supports_pwm_options:
             schema_entries.append((vol.Required(CONF_FORCE_PULSE_WIDTH_MODULATION, default=options[CONF_FORCE_PULSE_WIDTH_MODULATION]), bool))
 
         if not self._rooms_only:
@@ -877,6 +879,7 @@ class SatOptionsFlowHandler(config_entries.OptionsFlow):
                 vol.Required(CONF_MAXIMUM_CONSUMPTION, default=options[CONF_MAXIMUM_CONSUMPTION]),
                 selector.NumberSelector(selector.NumberSelectorConfig(min=0, max=8, step=0.1)),
             ))
+        if supports_pwm_options:
             schema_entries.append((
                 vol.Required(CONF_FLAME_OFF_SETPOINT_OFFSET_CELSIUS, default=options[CONF_FLAME_OFF_SETPOINT_OFFSET_CELSIUS]),
                 selector.NumberSelector(selector.NumberSelectorConfig(min=0, max=30, step=0.5)),
