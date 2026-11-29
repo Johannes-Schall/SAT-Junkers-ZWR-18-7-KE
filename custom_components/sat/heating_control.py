@@ -136,6 +136,14 @@ class SatHeatingControl:
         """Expose the current PWM state."""
         return self._pwm.state
 
+    @property
+    def pwm_phase(self) -> str:
+        if isinstance(self._pwm, HeatIntervalPWM):
+            return self._pwm.phase
+        if self.control_mode == CycleControlMode.CONTINUOUS:
+            return "CONTINUOUS"
+        return self._pwm.status.name
+
     def enable_pwm(self) -> None:
         """Enable Pulse Width Modulation."""
         self._pwm.enable()
@@ -270,6 +278,7 @@ class SatHeatingControl:
                 self._relative_modulation_value = self._config.pwm.maximum_relative_modulation
 
             await self._coordinator.async_release()
+            dispatcher_send(self._hass, SIGNAL_HEATING_CONTROL_UPDATED, self._coordinator.id)
 
     async def _apply(self, demand: HeatingDemand) -> None:
         """Decide on the commands for a demand and send them."""
@@ -329,6 +338,7 @@ class SatHeatingControl:
         await self._coordinator.async_set_heater_state(HeaterState.ON if self._control_setpoint > COLD_SETPOINT else HeaterState.OFF)
 
         await self._coordinator.async_control_heating_loop(demand.timestamp)
+        dispatcher_send(self._hass, SIGNAL_HEATING_CONTROL_UPDATED, self._coordinator.id)
 
     def _handle_coordinator_update(self, time: Optional[datetime] = None) -> None:
         """Track device and cycle state on coordinator updates."""

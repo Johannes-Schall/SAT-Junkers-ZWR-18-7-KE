@@ -144,6 +144,12 @@ async def test_core_sensors_registered(hass, climate, entry, domains, data, opti
         f"{unique_id_prefix}-manufacturer",
         f"{unique_id_prefix}-cycle-status",
         f"{unique_id_prefix}-requested-setpoint",
+        f"{unique_id_prefix}-control-setpoint",
+        f"{unique_id_prefix}-pwm-state",
+        f"{unique_id_prefix}-pwm-phase",
+        f"{unique_id_prefix}-pwm-effective-temperature",
+        f"{unique_id_prefix}-pwm-on-time",
+        f"{unique_id_prefix}-pwm-off-time",
         f"{unique_id_prefix}-heating-curve-recommendation",
     )
 
@@ -333,3 +339,20 @@ async def test_device_status_sensor_follows_heating_control(hass, heating_contro
 
     assert hass.states.get(entity_id).state == heating_control.device_status.name
     assert hass.states.get(entity_id).attributes["icon"] == BOILER_STATUS_ICONS[heating_control.device_status]
+
+async def test_pwm_diagnostics_belong_to_sat_device(hass, entry, domains, data, options, config):
+    registry = er.async_get(hass)
+    ids = [
+        ("sensor", "requested-setpoint"), ("sensor", "control-setpoint"),
+        ("sensor", "pwm-state"), ("sensor", "pwm-phase"),
+        ("sensor", "pwm-effective-temperature"), ("sensor", "pwm-on-time"),
+        ("sensor", "pwm-off-time"), ("binary_sensor", "pwm-enabled"),
+        ("binary_sensor", "valves-open"),
+    ]
+    devices = set()
+    for domain, suffix in ids:
+        entity_id = registry.async_get_entity_id(domain, "sat", f"{entry.entry_id}-{suffix}")
+        assert entity_id is not None
+        devices.add(registry.async_get(entity_id).device_id)
+    assert len(devices) == 1
+    assert None not in devices

@@ -29,6 +29,7 @@ class HeatIntervalPWM(PWM):
         self._minimum_off_seconds = max(180, min(1800, config.minimum_off_seconds))
         self._period = 3600 / max(1, config.cycles_per_hour)
         self._last_burn_seconds = 0.0
+        self._last_observation_at = 0.0
         super().__init__(config, heating_system)
 
     def reset(self) -> None:
@@ -52,6 +53,7 @@ class HeatIntervalPWM(PWM):
             self._cycle_starts = [self._last_update]
 
     def suspend(self, now: float) -> None:
+        self._last_observation_at = now
         if self._status == PWMStatus.ON:
             self._finish(now, "heat demand withdrawn")
 
@@ -88,6 +90,7 @@ class HeatIntervalPWM(PWM):
         return ceil(max(self._minimum_off_seconds, self._period - self._last_burn_seconds, proportional))
 
     def update(self, device_state: DeviceState, requested_setpoint: float, timestamp: float) -> None:
+        self._last_observation_at = timestamp
         if not self.enabled:
             return
 
@@ -142,6 +145,18 @@ class HeatIntervalPWM(PWM):
         self._duty_cycle = (on, off)
         self._cycle_starts.append(timestamp)
         _LOGGER.info("Starting heat interval: duty %.1f%%, on=%ds, off=%ds", duty * 100, on, off)
+
+    @property
+    def phase(self) -> str:
+        if self.status == PWMStatus.OFF:
+            return "PAUSE"
+        if self.status != PWMStatus.ON:
+            return "IDLE"
+        if self._flame_on_at is None:
+            return "WAITING_FOR_IGNITION"
+        if self._last_observation_at - self._flame_on_at < self._startup_seconds:
+            return "STARTUP"
+        return "REGULATION"
 
     def control_setpoint(self, requested_setpoint: float, now: float) -> float:
         if not self.enabled or self.status != PWMStatus.ON:

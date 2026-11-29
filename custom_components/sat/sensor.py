@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Optional, Mapping, Any
+from typing import Optional, Mapping, Any, Callable
 
 from homeassistant.components.sensor import RestoreSensor, SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import UnitOfPower, UnitOfSpeed, UnitOfTemperature, UnitOfVolume, UnitOfVolumeFlowRate, EntityCategory
+from homeassistant.const import UnitOfPower, UnitOfSpeed, UnitOfTemperature, UnitOfVolume, UnitOfVolumeFlowRate, UnitOfTime, EntityCategory
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
@@ -83,6 +83,26 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry, asyn
         SatHeatingCurveRecommendationSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control, entry_data.demand_control),
     ]
 
+    diagnostic_args = (entry_data.coordinator, entry_data.config, entry_data.heating_control)
+    sensors.extend([
+        SatControlDiagnosticSensor(*diagnostic_args, "control-setpoint", "Control Setpoint",
+                                   lambda control: control.control_setpoint,
+                                   UnitOfTemperature.CELSIUS, SensorDeviceClass.TEMPERATURE),
+        SatControlDiagnosticSensor(*diagnostic_args, "pwm-state", "PWM State",
+                                   lambda control: control.pwm_state.status.name),
+        SatControlDiagnosticSensor(*diagnostic_args, "pwm-phase", "PWM Phase",
+                                   lambda control: control.pwm_phase),
+        SatControlDiagnosticSensor(*diagnostic_args, "pwm-effective-temperature", "PWM Effective Temperature",
+                                   lambda control: control.pwm_state.effective_on_temperature,
+                                   UnitOfTemperature.CELSIUS, SensorDeviceClass.TEMPERATURE),
+        SatControlDiagnosticSensor(*diagnostic_args, "pwm-on-time", "PWM On Time",
+                                   lambda control: control.pwm_state.on_time_seconds,
+                                   UnitOfTime.SECONDS, SensorDeviceClass.DURATION),
+        SatControlDiagnosticSensor(*diagnostic_args, "pwm-off-time", "PWM Off Time",
+                                   lambda control: control.pwm_state.off_time_seconds,
+                                   UnitOfTime.SECONDS, SensorDeviceClass.DURATION),
+    ])
+
     if not entry_data.config.rooms_only:
         sensors.extend([
             SatPidSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control, entry_data.demand_control),
@@ -106,6 +126,28 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry, asyn
             sensors.append(SatTotalConsumptionSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control))
 
     async_add_entities(sensors)
+
+
+class SatControlDiagnosticSensor(SatHeatingControlEntity, SensorEntity):
+    """Expose a control-loop value as a recordable diagnostic entity."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(
+        self, coordinator, config: SatConfig, heating_control: SatHeatingControl,
+        key: str, name: str, getter: Callable[[SatHeatingControl], Optional[float] | str],
+        unit: Optional[str] = None, device_class: Optional[SensorDeviceClass] = None,
+    ) -> None:
+        super().__init__(coordinator, config, heating_control)
+        self._attr_unique_id = f"{config.entry_id}-{key}"
+        self._attr_name = name
+        self._attr_native_unit_of_measurement = unit
+        self._attr_device_class = device_class
+        self._getter = getter
+
+    @property
+    def native_value(self) -> Optional[float] | str:
+        return self._getter(self._heating_control)
 
 
 class SatRequestedSetpoint(SatDemandControlEntity, SensorEntity):

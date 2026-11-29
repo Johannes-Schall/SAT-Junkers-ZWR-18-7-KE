@@ -57,6 +57,8 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry, asyn
         SatPressureHealthSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control),
         SatBoilerTrendsSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control),
         SatCentralHeatingSyncSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control, entry_data.demand_control),
+        SatPwmEnabledSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control),
+        SatValvesOpenSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control, entry_data.demand_control),
     ]
 
     if len(entry_data.config.window_sensors) > 0:
@@ -69,6 +71,36 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry, asyn
         sensors.append(SatRelativeModulationSyncSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control))
 
     async_add_entities(sensors)
+
+
+class SatPwmEnabledSensor(SatHeatingControlEntity, BinarySensorEntity):
+    """Report whether the PWM strategy is enabled."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_name = "PWM Enabled"
+
+    @property
+    def unique_id(self) -> str:
+        return f"{self._config.entry_id}-pwm-enabled"
+
+    @property
+    def is_on(self) -> bool:
+        return self._heating_control.pwm_state.enabled
+
+
+class SatValvesOpenSensor(SatDemandControlEntity, BinarySensorEntity):
+    """Report SAT's inferred valve state, not a physical valve measurement."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_name = "Valves Open"
+
+    @property
+    def unique_id(self) -> str:
+        return f"{self._config.entry_id}-valves-open"
+
+    @property
+    def is_on(self) -> bool:
+        return self._demand_control.valves_open
 
 
 class SatSyncSensor:
