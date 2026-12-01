@@ -321,6 +321,19 @@ class SatHeatingControl:
             self._control_setpoint = MINIMUM_SETPOINT
             self._relative_modulation_value = self._config.pwm.maximum_relative_modulation
 
+        # Enforce the observed burner pause independently of the PWM schedule.
+        # Do not interrupt domestic hot water or an already burning flame.
+        if (
+            self._config.pwm.minimum_off_seconds > 0
+            and self._control_setpoint > COLD_SETPOINT
+            and not self._coordinator.flame_active
+            and not self._coordinator.hot_water_active
+            and (flame_off_since := self._device_tracker.flame_off_since) is not None
+            and 0 <= demand.timestamp - flame_off_since < self._config.pwm.minimum_off_seconds
+        ):
+            self._control_setpoint = MINIMUM_SETPOINT
+            self._flame_off_hold_setpoint = None
+
         await self._coordinator.async_set_control_setpoint(self._control_setpoint)
         await self._coordinator.async_set_control_max_relative_modulation(self._relative_modulation_value)
         await self._coordinator.async_set_heater_state(HeaterState.ON if self._control_setpoint > COLD_SETPOINT else HeaterState.OFF)
