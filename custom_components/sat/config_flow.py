@@ -850,7 +850,7 @@ class SatOptionsFlowHandler(config_entries.OptionsFlow):
             ))
             schema_entries.append((
                 vol.Required(CONF_PWM_MINIMUM_OFF_SECONDS, default=options[CONF_PWM_MINIMUM_OFF_SECONDS]),
-                selector.NumberSelector(selector.NumberSelectorConfig(min=180, max=1800, step=60, unit_of_measurement="s")),
+                selector.NumberSelector(selector.NumberSelectorConfig(min=0, max=1800, step=60, unit_of_measurement="s")),
             ))
 
         if not self._rooms_only:
