@@ -207,10 +207,14 @@
           "solar_gain_min_rise_per_hour": "Mindest-Anstiegsrate innen für Solargewinn",
           "solar_gain_setpoint_offset_celsius": "Solargewinn-Sollwert-Offset",
           "target_temperature_step": "Schrittweite der Zieltemperatur",
-          "thermal_comfort": "Thermischer Komfort"
+          "thermal_comfort": "Thermischer Komfort",
+          "pwm_startup_seconds": "Startphase ab Zündung",
+          "modulation_suppression_delay_seconds": "Verzögerung der Modulationsunterdrückung",
+          "modulation_suppression_offset_celsius": "Offset der Modulationsunterdrückung",
+          "pwm_start_setpoint_celsius": "Startphasentemperatur"
         },
         "data_description": {
-          "pwm_heat_intervals": "Verwendet begrenzte Startanforderung, bedarfsgeführte Regelphase und echte Heizpausen; überschreibt die automatische PWM-Umschaltung.",
+          "pwm_heat_intervals": "Verwendet begrenzte Startanforderung, bedarfsgeführte Regelphase und echte Heizpausen; überschreibt die automatische PWM-Umschaltung. Beim Wechsel werden die Einstellungen des neuen Modus im nächsten Schritt angezeigt.",
           "pwm_minimum_off_seconds": "Mindestpause nach erkanntem Erlöschen der Flamme, unabhängig vom PWM-Modus (Sekunden). 0 deaktiviert die Pause.",
           "climate_valve_offset": "Temperaturdifferenz (Soll vs. Ist), ab der ein Ventil als geöffnet gilt.",
           "maximum_consumption": "Gasverbrauch bei maximaler Modulation, zur Verbrauchsschätzung.",
@@ -230,7 +234,11 @@
           "minimum_boiler_pressure": "Untere Druckgrenze für die Zustandserkennung (bar).",
           "maximum_boiler_pressure": "Obere Druckgrenze für die Zustandserkennung (bar).",
           "maximum_pressure_drop_rate": "Maximal zulässiger Druckabfall, bevor der Druck als auffällig gemeldet wird (bar/h).",
-          "pressure_max_value_age": "Maximales Alter eines Druckmesswerts, bevor der Druck als auffällig gemeldet wird."
+          "pressure_max_value_age": "Maximales Alter eines Druckmesswerts, bevor der Druck als auffällig gemeldet wird.",
+          "pwm_startup_seconds": "Dauer der hohen Startanforderung nach erkannter Zündung (Sekunden).",
+          "modulation_suppression_delay_seconds": "Zeit nach dem Flammenstart, bevor die Unterdrückung greift (nur Pulsweitenmodulation).",
+          "modulation_suppression_offset_celsius": "Absenkung des Vorlauf-Sollwerts während der Unterdrückung (nur Pulsweitenmodulation).",
+          "pwm_start_setpoint_celsius": "Fester Vorlauf-Sollwert bis zur Zündung und während der Verzögerung der Modulationsunterdrückung. Darf über dem maximalen Sollwert für den normalen Heizbetrieb liegen. Die geräteseitigen Grenzen bleiben bestehen."
         },
         "title": "Erweitert"
       },

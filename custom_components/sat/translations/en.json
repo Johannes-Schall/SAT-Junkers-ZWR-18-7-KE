@@ -207,10 +207,14 @@
           "solar_gain_min_rise_per_hour": "Solar gain minimum indoor rise",
           "solar_gain_setpoint_offset_celsius": "Solar gain setpoint offset",
           "target_temperature_step": "Target Temperature Step",
-          "thermal_comfort": "Thermal Comfort"
+          "thermal_comfort": "Thermal Comfort",
+          "pwm_startup_seconds": "Startup boost after ignition",
+          "modulation_suppression_delay_seconds": "Modulation suppression delay",
+          "modulation_suppression_offset_celsius": "Modulation suppression offset",
+          "pwm_start_setpoint_celsius": "Startup setpoint"
         },
         "data_description": {
-          "pwm_heat_intervals": "Uses a bounded startup request, demand-based regulation and explicit heating pauses; overrides automatic PWM switching.",
+          "pwm_heat_intervals": "Uses a bounded startup request, demand-based regulation and explicit heating pauses; overrides automatic PWM switching. Changing mode opens the settings for the newly selected mode.",
           "pwm_minimum_off_seconds": "Minimum off time after detected flame loss, independent of PWM mode (seconds). Set to 0 to disable.",
           "climate_valve_offset": "Temperature gap (target vs current) required to treat a valve as open.",
           "maximum_consumption": "Gas use at maximum modulation, used for consumption estimation.",
@@ -230,7 +234,11 @@
           "thermal_comfort": "Enable the use of the Simmer Index for thermal comfort adjustment.",
           "simulation": "Enable simulation mode (no real boiler commands are sent).",
           "error_monitoring": "Send SAT-related errors to the developer via Sentry to help diagnose issues.",
-          "force_pulse_width_modulation": "Force Pulse Width Modulation even when modulation control is available (useful for relay-style control)."
+          "force_pulse_width_modulation": "Force Pulse Width Modulation even when modulation control is available (useful for relay-style control).",
+          "pwm_startup_seconds": "Duration of the startup request after detected ignition (seconds).",
+          "modulation_suppression_delay_seconds": "Time after flame-on before suppression can apply (Pulse Width Modulation only).",
+          "modulation_suppression_offset_celsius": "How much to lower the flow setpoint during suppression (Pulse Width Modulation only).",
+          "pwm_start_setpoint_celsius": "Fixed flow setpoint before ignition and during the modulation suppression delay. May exceed the normal heating maximum setpoint. Boiler-side limits still apply."
         },
         "title": "Advanced"
       },

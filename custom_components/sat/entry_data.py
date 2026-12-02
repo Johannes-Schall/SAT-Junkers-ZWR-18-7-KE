@@ -196,7 +196,9 @@ class SatConfig:
 
     @property
     def pwm_start_setpoint_celsius(self) -> float:
-        return float(self.options.get(CONF_PWM_START_SETPOINT_CELSIUS, OPTIONS_DEFAULTS[CONF_PWM_START_SETPOINT_CELSIUS]))
+        return max(40.0, min(75.0, float(self.options.get(
+            CONF_PWM_START_SETPOINT_CELSIUS, OPTIONS_DEFAULTS[CONF_PWM_START_SETPOINT_CELSIUS]
+        ))))
 
     @property
     def modulation_suppression_delay_seconds(self) -> float:
