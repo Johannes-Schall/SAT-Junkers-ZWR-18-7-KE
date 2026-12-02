@@ -214,7 +214,7 @@
           "pwm_start_setpoint_celsius": "Startphasentemperatur"
         },
         "data_description": {
-          "pwm_heat_intervals": "Verwendet begrenzte Startanforderung, bedarfsgeführte Regelphase und echte Heizpausen; überschreibt die automatische PWM-Umschaltung. Beim Wechsel werden die Einstellungen des neuen Modus im nächsten Schritt angezeigt.",
+          "pwm_heat_intervals": "Verwendet begrenzte Startanforderung, bedarfsgeführte Regelphase und echte Heizpausen; überschreibt die automatische PWM-Umschaltung.",
           "pwm_minimum_off_seconds": "Mindestpause nach erkanntem Erlöschen der Flamme, unabhängig vom PWM-Modus (Sekunden). 0 deaktiviert die Pause.",
           "climate_valve_offset": "Temperaturdifferenz (Soll vs. Ist), ab der ein Ventil als geöffnet gilt.",
           "maximum_consumption": "Gasverbrauch bei maximaler Modulation, zur Verbrauchsschätzung.",
@@ -333,21 +333,6 @@
         "data_description": {
           "fixed": "Voreinstellungen ändern die Zieltemperatur dieses Zimmers nie.",
           "own": "Nur die angekreuzten Voreinstellungen verwenden die unten eingestellte Temperatur; die anderen folgen der Voreinstellung des Hauses."
-        }
-      },
-      "pwm_settings": {
-        "title": "PWM-Einstellungen",
-        "data": {
-          "pwm_startup_seconds": "Startphase ab Zündung",
-          "modulation_suppression_delay_seconds": "Verzögerung der Modulationsunterdrückung",
-          "modulation_suppression_offset_celsius": "Offset der Modulationsunterdrückung",
-          "pwm_start_setpoint_celsius": "Startphasentemperatur"
-        },
-        "data_description": {
-          "pwm_startup_seconds": "Dauer der hohen Startanforderung nach erkannter Zündung (Sekunden).",
-          "modulation_suppression_delay_seconds": "Zeit nach dem Flammenstart, bevor die Unterdrückung greift (nur Pulsweitenmodulation).",
-          "modulation_suppression_offset_celsius": "Absenkung des Vorlauf-Sollwerts während der Unterdrückung (nur Pulsweitenmodulation).",
-          "pwm_start_setpoint_celsius": "Fester Vorlauf-Sollwert bis zur Zündung und während der Verzögerung der Modulationsunterdrückung. Darf über dem maximalen Sollwert für den normalen Heizbetrieb liegen. Die geräteseitigen Grenzen bleiben bestehen."
         }
       }
     }

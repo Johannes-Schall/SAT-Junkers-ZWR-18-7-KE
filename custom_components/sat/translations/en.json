@@ -214,7 +214,7 @@
           "pwm_start_setpoint_celsius": "Startup setpoint"
         },
         "data_description": {
-          "pwm_heat_intervals": "Uses a bounded startup request, demand-based regulation and explicit heating pauses; overrides automatic PWM switching. Changing mode opens the settings for the newly selected mode.",
+          "pwm_heat_intervals": "Uses a bounded startup request, demand-based regulation and explicit heating pauses; overrides automatic PWM switching.",
           "pwm_minimum_off_seconds": "Minimum off time after detected flame loss, independent of PWM mode (seconds). Set to 0 to disable.",
           "climate_valve_offset": "Temperature gap (target vs current) required to treat a valve as open.",
           "maximum_consumption": "Gas use at maximum modulation, used for consumption estimation.",
@@ -333,21 +333,6 @@
         "data_description": {
           "fixed": "Presets never change the target temperature of this room.",
           "own": "Only the ticked presets use the temperature set below; the others follow the house preset."
-        }
-      },
-      "pwm_settings": {
-        "title": "PWM settings",
-        "data": {
-          "pwm_startup_seconds": "Startup boost after ignition",
-          "modulation_suppression_delay_seconds": "Modulation suppression delay",
-          "modulation_suppression_offset_celsius": "Modulation suppression offset",
-          "pwm_start_setpoint_celsius": "Startup setpoint"
-        },
-        "data_description": {
-          "pwm_startup_seconds": "Duration of the startup request after detected ignition (seconds).",
-          "modulation_suppression_delay_seconds": "Time after flame-on before suppression can apply (Pulse Width Modulation only).",
-          "modulation_suppression_offset_celsius": "How much to lower the flow setpoint during suppression (Pulse Width Modulation only).",
-          "pwm_start_setpoint_celsius": "Fixed flow setpoint before ignition and during the modulation suppression delay. May exceed the normal heating maximum setpoint. Boiler-side limits still apply."
         }
       }
     }

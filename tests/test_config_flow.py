@@ -164,7 +164,11 @@ async def test_advanced_pwm_options_for_ems(hass, initial_experimental, switch_m
     entry = MockConfigEntry(
         domain=DOMAIN,
         data={**DEFAULT_USER_DATA, CONF_MODE: SatMode.MQTT_EMS},
-        options={CONF_PWM_HEAT_INTERVALS: initial_experimental},
+        options={
+            CONF_PWM_HEAT_INTERVALS: initial_experimental,
+            CONF_PWM_STARTUP_SECONDS: 90,
+            CONF_PWM_START_SETPOINT_CELSIUS: 72,
+        },
     )
     native_keys = {
         CONF_PWM_START_SETPOINT_CELSIUS,
@@ -172,11 +176,6 @@ async def test_advanced_pwm_options_for_ems(hass, initial_experimental, switch_m
         CONF_MODULATION_SUPPRESSION_OFFSET_CELSIUS,
     }
     experimental_keys = {CONF_PWM_STARTUP_SECONDS}
-    def assert_mode_fields(defaults, experimental):
-        expected = experimental_keys if experimental else native_keys
-        hidden = native_keys if experimental else experimental_keys
-        assert expected <= defaults.keys()
-        assert not hidden.intersection(defaults)
 
     with patch("custom_components.sat.async_setup_entry", return_value=True):
         await hass.config_entries.async_add(entry)
@@ -187,28 +186,36 @@ async def test_advanced_pwm_options_for_ems(hass, initial_experimental, switch_m
         result = await hass.config_entries.options.async_configure(
             result["flow_id"], {"next_step_id": "advanced"}
         )
-        defaults = {str(key): key.default() for key in result["data_schema"].schema}
+        schema = result["data_schema"].schema
+        markers = {str(key): key for key in schema}
+        defaults = {name: key.default() for name, key in markers.items()}
         assert defaults[CONF_FORCE_PULSE_WIDTH_MODULATION] is False
         assert CONF_PWM_MINIMUM_OFF_SECONDS in defaults
         assert CONF_MAXIMUM_RELATIVE_MODULATION not in defaults
-        assert_mode_fields(defaults, initial_experimental)
-        if not initial_experimental:
-            start_selector = next(value for key, value in result["data_schema"].schema.items()
-                                  if str(key) == CONF_PWM_START_SETPOINT_CELSIUS)
-            assert start_selector.config["min"] == 40
-            assert start_selector.config["max"] == 75
+        assert native_keys | experimental_keys <= defaults.keys()
+        start_selector = schema[markers[CONF_PWM_START_SETPOINT_CELSIUS]]
+        assert start_selector.config["min"] == 40
+        assert start_selector.config["max"] == 75
+
+        conditional = hasattr(markers[CONF_PWM_STARTUP_SECONDS], "visible")
+        if conditional:
+            for name in native_keys | experimental_keys:
+                assert markers[name].visible == {
+                    "field": CONF_PWM_HEAT_INTERVALS, "value": name in experimental_keys
+                }
 
         experimental = not initial_experimental if switch_mode else initial_experimental
         defaults[CONF_FORCE_PULSE_WIDTH_MODULATION] = True
         defaults[CONF_PWM_HEAT_INTERVALS] = experimental
+        if conditional:
+            # Mirror the frontend: hidden fields are omitted on submit.
+            for name in native_keys if experimental else experimental_keys:
+                defaults.pop(name)
         result = await hass.config_entries.options.async_configure(result["flow_id"], defaults)
-        if switch_mode:
-            assert result["step_id"] == "pwm_settings"
-            defaults = {str(key): key.default() for key in result["data_schema"].schema}
-            assert_mode_fields(defaults, experimental)
-            result = await hass.config_entries.options.async_configure(result["flow_id"], defaults)
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     config = SatConfig(entry_id="test", data=entry.data, options={**OPTIONS_DEFAULTS, **result["data"]})
     assert config.pwm.force_pulse_width_modulation
     assert config.pwm.heat_intervals == experimental
+    assert config.pwm.startup_seconds == 90
+    assert config.pwm_start_setpoint_celsius == 72

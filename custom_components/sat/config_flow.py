@@ -4,7 +4,7 @@ import logging
 from typing import Any, Optional
 
 import voluptuous as vol
-from homeassistant import config_entries
+from homeassistant import config_entries, data_entry_flow
 from homeassistant.components import sensor, switch, valve, weather, binary_sensor, climate, input_boolean
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import callback
@@ -824,11 +824,6 @@ class SatOptionsFlowHandler(config_entries.OptionsFlow):
 
     async def async_step_advanced(self, _user_input: Optional[dict[str, Any]] = None):
         if _user_input is not None:
-            options = await self.get_options()
-            if (CONF_PWM_HEAT_INTERVALS in _user_input
-                    and _user_input[CONF_PWM_HEAT_INTERVALS] != options[CONF_PWM_HEAT_INTERVALS]):
-                self._options.update(_user_input)
-                return await self.async_step_pwm_settings()
             return await self.update_options(_user_input)
 
         options = await self.get_options()
@@ -917,32 +912,32 @@ class SatOptionsFlowHandler(config_entries.OptionsFlow):
             data_schema=vol.Schema(schema)
         )
 
-    async def async_step_pwm_settings(self, _user_input: Optional[dict[str, Any]] = None):
-        """Show only the settings used by the selected PWM implementation."""
-        if _user_input is not None:
-            return await self.update_options(_user_input)
-
-        options = await self.get_options()
-        return self.async_show_form(
-            step_id="pwm_settings", data_schema=vol.Schema(self._pwm_settings_schema(options))
-        )
-
     @staticmethod
     def _pwm_settings_schema(options):
-        if options[CONF_PWM_HEAT_INTERVALS]:
-            return {
-                vol.Required(CONF_PWM_STARTUP_SECONDS, default=options[CONF_PWM_STARTUP_SECONDS]):
-                    selector.NumberSelector(selector.NumberSelectorConfig(min=0, max=180, step=10, unit_of_measurement="s")),
-            }
-        else:
-            return {
-                vol.Required(CONF_PWM_START_SETPOINT_CELSIUS, default=max(40, min(75, options[CONF_PWM_START_SETPOINT_CELSIUS]))):
-                    selector.NumberSelector(selector.NumberSelectorConfig(min=40, max=75, step=1, unit_of_measurement="°C")),
-                vol.Required(CONF_MODULATION_SUPPRESSION_DELAY_SECONDS, default=options[CONF_MODULATION_SUPPRESSION_DELAY_SECONDS]):
-                    selector.NumberSelector(selector.NumberSelectorConfig(min=0, max=120, step=1, unit_of_measurement="s")),
-                vol.Required(CONF_MODULATION_SUPPRESSION_OFFSET_CELSIUS, default=options[CONF_MODULATION_SUPPRESSION_OFFSET_CELSIUS]):
-                    selector.NumberSelector(selector.NumberSelectorConfig(min=0, max=10, step=0.1, unit_of_measurement="°C")),
-            }
+        def mode_field(key, default, experimental):
+            # Conditional form fields are supported starting with HA 2026.11.
+            # Older versions show both sets of options on the same page.
+            required = getattr(data_entry_flow, "Required", None)
+            if required is not None:
+                try:
+                    return required(
+                        key, default=default,
+                        visible={"field": CONF_PWM_HEAT_INTERVALS, "value": experimental},
+                    )
+                except TypeError:
+                    pass
+            return vol.Required(key, default=default)
+
+        return {
+            mode_field(CONF_PWM_STARTUP_SECONDS, options[CONF_PWM_STARTUP_SECONDS], True):
+                selector.NumberSelector(selector.NumberSelectorConfig(min=0, max=180, step=10, unit_of_measurement="s")),
+            mode_field(CONF_PWM_START_SETPOINT_CELSIUS, max(40, min(75, options[CONF_PWM_START_SETPOINT_CELSIUS])), False):
+                selector.NumberSelector(selector.NumberSelectorConfig(min=40, max=75, step=1, unit_of_measurement="°C")),
+            mode_field(CONF_MODULATION_SUPPRESSION_DELAY_SECONDS, options[CONF_MODULATION_SUPPRESSION_DELAY_SECONDS], False):
+                selector.NumberSelector(selector.NumberSelectorConfig(min=0, max=120, step=1, unit_of_measurement="s")),
+            mode_field(CONF_MODULATION_SUPPRESSION_OFFSET_CELSIUS, options[CONF_MODULATION_SUPPRESSION_OFFSET_CELSIUS], False):
+                selector.NumberSelector(selector.NumberSelectorConfig(min=0, max=10, step=0.1, unit_of_measurement="°C")),
+        }
 
     async def update_options(self, _user_input):
         self._options.update(_user_input)
