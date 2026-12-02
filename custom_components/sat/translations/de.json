@@ -188,7 +188,6 @@
       "advanced": {
         "data": {
           "pwm_heat_intervals": "PWM mit Heizintervallen (experimentell)",
-          "pwm_startup_seconds": "Startphase ab Zündung",
           "pwm_minimum_off_seconds": "Mindest-Heizpause",
           "error_monitoring": "Fehlerüberwachung aktivieren",
           "climate_valve_offset": "Klimaventil-Offset",
@@ -196,7 +195,6 @@
           "maximum_consumption": "Maximalverbrauch",
           "maximum_relative_modulation": "Maximale relative Modulation",
           "minimum_consumption": "Mindestverbrauch",
-          "modulation_suppression_offset_celsius": "Offset der Modulationsunterdrückung",
           "flow_setpoint_offset_celsius": "Vorlauf-Sollwert-Offset",
           "minimum_boiler_pressure": "Minimaler Kesseldruck",
           "maximum_boiler_pressure": "Maximaler Kesseldruck",
@@ -209,14 +207,11 @@
           "solar_gain_min_rise_per_hour": "Mindest-Anstiegsrate innen für Solargewinn",
           "solar_gain_setpoint_offset_celsius": "Solargewinn-Sollwert-Offset",
           "target_temperature_step": "Schrittweite der Zieltemperatur",
-          "thermal_comfort": "Thermischer Komfort",
-          "flame_off_setpoint_offset_celsius": "Flamme-aus-Sollwertversatz",
-          "modulation_suppression_delay_seconds": "Verzögerung der Modulationsunterdrückung"
+          "thermal_comfort": "Thermischer Komfort"
         },
         "data_description": {
           "pwm_heat_intervals": "Verwendet begrenzte Startanforderung, bedarfsgeführte Regelphase und echte Heizpausen; überschreibt die automatische PWM-Umschaltung.",
-          "pwm_startup_seconds": "Dauer der hohen Startanforderung nach erkannter Zündung (Sekunden).",
-          "pwm_minimum_off_seconds": "Mindestdauer ohne Heizanforderung zwischen Heizintervallen (Sekunden).",
+          "pwm_minimum_off_seconds": "Mindestpause nach erkanntem Erlöschen der Flamme, unabhängig vom PWM-Modus (Sekunden). 0 deaktiviert die Pause.",
           "climate_valve_offset": "Temperaturdifferenz (Soll vs. Ist), ab der ein Ventil als geöffnet gilt.",
           "maximum_consumption": "Gasverbrauch bei maximaler Modulation, zur Verbrauchsschätzung.",
           "maximum_relative_modulation": "Begrenzt die Modulation des Kessels in Prozent (0–100), um die Maximalleistung zu begrenzen.",
@@ -231,9 +226,6 @@
           "simulation": "Simulation aktivieren (es werden keine echten Kesselbefehle gesendet).",
           "error_monitoring": "Sendet SAT-bezogene Fehler über Sentry an den Entwickler, um Probleme zu diagnostizieren.",
           "force_pulse_width_modulation": "Pulsweitenmodulation erzwingen, auch wenn Modulationssteuerung verfügbar ist (nützlich für Relaisbetrieb).",
-          "flame_off_setpoint_offset_celsius": "Bei ausgeschalteter Flamme wird ein temporärer Sollwert auf Rücklauf + Offset gehalten (nur Pulsweitenmodulation).",
-          "modulation_suppression_delay_seconds": "Zeit nach dem Flammenstart, bevor die Unterdrückung greift (nur Pulsweitenmodulation).",
-          "modulation_suppression_offset_celsius": "Absenkung des Vorlauf-Sollwerts während der Unterdrückung (nur Pulsweitenmodulation).",
           "flow_setpoint_offset_celsius": "Minimaler Abstand unter der Kesseltemperatur beim Begrenzen des Sollwerts (kontinuierlicher Modus).",
           "minimum_boiler_pressure": "Untere Druckgrenze für die Zustandserkennung (bar).",
           "maximum_boiler_pressure": "Obere Druckgrenze für die Zustandserkennung (bar).",
@@ -333,6 +325,21 @@
         "data_description": {
           "fixed": "Voreinstellungen ändern die Zieltemperatur dieses Zimmers nie.",
           "own": "Nur die angekreuzten Voreinstellungen verwenden die unten eingestellte Temperatur; die anderen folgen der Voreinstellung des Hauses."
+        }
+      },
+      "pwm_settings": {
+        "title": "PWM-Einstellungen",
+        "data": {
+          "pwm_startup_seconds": "Startphase ab Zündung",
+          "modulation_suppression_delay_seconds": "Verzögerung der Modulationsunterdrückung",
+          "modulation_suppression_offset_celsius": "Offset der Modulationsunterdrückung",
+          "pwm_start_setpoint_celsius": "Startphasentemperatur"
+        },
+        "data_description": {
+          "pwm_startup_seconds": "Dauer der hohen Startanforderung nach erkannter Zündung (Sekunden).",
+          "modulation_suppression_delay_seconds": "Zeit nach dem Flammenstart, bevor die Unterdrückung greift (nur Pulsweitenmodulation).",
+          "modulation_suppression_offset_celsius": "Absenkung des Vorlauf-Sollwerts während der Unterdrückung (nur Pulsweitenmodulation).",
+          "pwm_start_setpoint_celsius": "Fester Vorlauf-Sollwert bis zur Zündung und während der Verzögerung der Modulationsunterdrückung. Darf über dem maximalen Sollwert für den normalen Heizbetrieb liegen. Die geräteseitigen Grenzen bleiben bestehen."
         }
       }
     }

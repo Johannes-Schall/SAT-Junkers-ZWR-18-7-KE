@@ -824,6 +824,9 @@ class SatOptionsFlowHandler(config_entries.OptionsFlow):
 
     async def async_step_advanced(self, _user_input: Optional[dict[str, Any]] = None):
         if _user_input is not None:
+            if CONF_PWM_HEAT_INTERVALS in _user_input:
+                self._options.update(_user_input)
+                return await self.async_step_pwm_settings()
             return await self.update_options(_user_input)
 
         options = await self.get_options()
@@ -844,10 +847,6 @@ class SatOptionsFlowHandler(config_entries.OptionsFlow):
         if supports_pwm_options:
             schema_entries.append((vol.Required(CONF_FORCE_PULSE_WIDTH_MODULATION, default=options[CONF_FORCE_PULSE_WIDTH_MODULATION]), bool))
             schema_entries.append((vol.Required(CONF_PWM_HEAT_INTERVALS, default=options[CONF_PWM_HEAT_INTERVALS]), bool))
-            schema_entries.append((
-                vol.Required(CONF_PWM_STARTUP_SECONDS, default=options[CONF_PWM_STARTUP_SECONDS]),
-                selector.NumberSelector(selector.NumberSelectorConfig(min=0, max=180, step=10, unit_of_measurement="s")),
-            ))
             schema_entries.append((
                 vol.Required(CONF_PWM_MINIMUM_OFF_SECONDS, default=options[CONF_PWM_MINIMUM_OFF_SECONDS]),
                 selector.NumberSelector(selector.NumberSelectorConfig(min=0, max=1800, step=60, unit_of_measurement="s")),
@@ -888,20 +887,6 @@ class SatOptionsFlowHandler(config_entries.OptionsFlow):
                 vol.Required(CONF_MAXIMUM_CONSUMPTION, default=options[CONF_MAXIMUM_CONSUMPTION]),
                 selector.NumberSelector(selector.NumberSelectorConfig(min=0, max=8, step=0.1)),
             ))
-        if supports_pwm_options:
-            schema_entries.append((
-                vol.Required(CONF_FLAME_OFF_SETPOINT_OFFSET_CELSIUS, default=options[CONF_FLAME_OFF_SETPOINT_OFFSET_CELSIUS]),
-                selector.NumberSelector(selector.NumberSelectorConfig(min=0, max=30, step=0.5)),
-            ))
-            schema_entries.append((
-                vol.Required(CONF_MODULATION_SUPPRESSION_DELAY_SECONDS, default=options[CONF_MODULATION_SUPPRESSION_DELAY_SECONDS]),
-                selector.NumberSelector(selector.NumberSelectorConfig(min=0, max=120, step=1)),
-            ))
-            schema_entries.append((
-                vol.Required(CONF_MODULATION_SUPPRESSION_OFFSET_CELSIUS, default=options[CONF_MODULATION_SUPPRESSION_OFFSET_CELSIUS]),
-                selector.NumberSelector(selector.NumberSelectorConfig(min=0, max=10, step=0.1)),
-            ))
-
         schema_entries.append((
             vol.Required(CONF_FLOW_SETPOINT_OFFSET_CELSIUS, default=options[CONF_FLOW_SETPOINT_OFFSET_CELSIUS]),
             selector.NumberSelector(selector.NumberSelectorConfig(min=0, max=10, step=0.1)),
@@ -928,6 +913,28 @@ class SatOptionsFlowHandler(config_entries.OptionsFlow):
             step_id="advanced",
             data_schema=vol.Schema(schema)
         )
+
+    async def async_step_pwm_settings(self, _user_input: Optional[dict[str, Any]] = None):
+        """Show only the settings used by the selected PWM implementation."""
+        if _user_input is not None:
+            return await self.update_options(_user_input)
+
+        options = await self.get_options()
+        if options[CONF_PWM_HEAT_INTERVALS]:
+            schema = {
+                vol.Required(CONF_PWM_STARTUP_SECONDS, default=options[CONF_PWM_STARTUP_SECONDS]):
+                    selector.NumberSelector(selector.NumberSelectorConfig(min=0, max=180, step=10, unit_of_measurement="s")),
+            }
+        else:
+            schema = {
+                vol.Required(CONF_PWM_START_SETPOINT_CELSIUS, default=options[CONF_PWM_START_SETPOINT_CELSIUS]):
+                    selector.NumberSelector(selector.NumberSelectorConfig(min=23, max=90, step=1, unit_of_measurement="°C")),
+                vol.Required(CONF_MODULATION_SUPPRESSION_DELAY_SECONDS, default=options[CONF_MODULATION_SUPPRESSION_DELAY_SECONDS]):
+                    selector.NumberSelector(selector.NumberSelectorConfig(min=0, max=120, step=1, unit_of_measurement="s")),
+                vol.Required(CONF_MODULATION_SUPPRESSION_OFFSET_CELSIUS, default=options[CONF_MODULATION_SUPPRESSION_OFFSET_CELSIUS]):
+                    selector.NumberSelector(selector.NumberSelectorConfig(min=0, max=10, step=0.1, unit_of_measurement="°C")),
+            }
+        return self.async_show_form(step_id="pwm_settings", data_schema=vol.Schema(schema))
 
     async def update_options(self, _user_input):
         self._options.update(_user_input)

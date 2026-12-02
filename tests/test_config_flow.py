@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+import pytest
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -11,8 +12,11 @@ from custom_components.sat.config_flow import SatFlowHandler
 from custom_components.sat.const import (
     CONF_AUTOMATIC_GAINS,
     CONF_EMS_BOILER_MODEL,
-    CONF_FLAME_OFF_SETPOINT_OFFSET_CELSIUS,
+    CONF_PWM_START_SETPOINT_CELSIUS,
     CONF_FORCE_PULSE_WIDTH_MODULATION,
+    CONF_PWM_HEAT_INTERVALS,
+    CONF_PWM_STARTUP_SECONDS,
+    CONF_PWM_MINIMUM_OFF_SECONDS,
     CONF_MAXIMUM_RELATIVE_MODULATION,
     CONF_MODULATION_SUPPRESSION_DELAY_SECONDS,
     CONF_MODULATION_SUPPRESSION_OFFSET_CELSIUS,
@@ -154,7 +158,8 @@ async def test_general_options_offer_model_for_ems_only(hass):
         else:
             assert CONF_EMS_BOILER_MODEL not in defaults
 
-async def test_advanced_pwm_options_for_ems(hass):
+@pytest.mark.parametrize("experimental", [False, True])
+async def test_advanced_pwm_options_for_ems(hass, experimental):
     entry = MockConfigEntry(
         domain=DOMAIN,
         data={**DEFAULT_USER_DATA, CONF_MODE: SatMode.MQTT_EMS},
@@ -171,15 +176,27 @@ async def test_advanced_pwm_options_for_ems(hass):
         )
         defaults = {str(key): key.default() for key in result["data_schema"].schema}
         assert defaults[CONF_FORCE_PULSE_WIDTH_MODULATION] is False
-        for key in (
-            CONF_FLAME_OFF_SETPOINT_OFFSET_CELSIUS,
-            CONF_MODULATION_SUPPRESSION_DELAY_SECONDS,
-            CONF_MODULATION_SUPPRESSION_OFFSET_CELSIUS,
-        ):
-            assert defaults[key] == OPTIONS_DEFAULTS[key]
+        assert CONF_PWM_STARTUP_SECONDS not in defaults
+        assert CONF_PWM_START_SETPOINT_CELSIUS not in defaults
+        assert CONF_PWM_MINIMUM_OFF_SECONDS in defaults
         assert CONF_MAXIMUM_RELATIVE_MODULATION not in defaults
 
         defaults[CONF_FORCE_PULSE_WIDTH_MODULATION] = True
+        defaults[CONF_PWM_HEAT_INTERVALS] = experimental
+        result = await hass.config_entries.options.async_configure(result["flow_id"], defaults)
+        assert result["step_id"] == "pwm_settings"
+        defaults = {str(key): key.default() for key in result["data_schema"].schema}
+        native_keys = (
+            CONF_PWM_START_SETPOINT_CELSIUS,
+            CONF_MODULATION_SUPPRESSION_DELAY_SECONDS,
+            CONF_MODULATION_SUPPRESSION_OFFSET_CELSIUS,
+        )
+        if experimental:
+            assert set(defaults) == {CONF_PWM_STARTUP_SECONDS}
+        else:
+            assert set(defaults) == set(native_keys)
+        for key, value in defaults.items():
+            assert value == OPTIONS_DEFAULTS[key]
         result = await hass.config_entries.options.async_configure(result["flow_id"], defaults)
 
     assert result["type"] is FlowResultType.CREATE_ENTRY

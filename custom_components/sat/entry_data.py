@@ -195,8 +195,8 @@ class SatConfig:
         return self.options.get(CONF_WINDOW_SENSORS) or []
 
     @property
-    def flame_off_setpoint_offset_celsius(self) -> float:
-        return float_value(self.options.get(CONF_FLAME_OFF_SETPOINT_OFFSET_CELSIUS))
+    def pwm_start_setpoint_celsius(self) -> float:
+        return float(self.options.get(CONF_PWM_START_SETPOINT_CELSIUS, OPTIONS_DEFAULTS[CONF_PWM_START_SETPOINT_CELSIUS]))
 
     @property
     def modulation_suppression_delay_seconds(self) -> float:

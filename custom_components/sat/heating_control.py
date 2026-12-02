@@ -31,7 +31,6 @@ from .cycles.const import OVERSHOOT_MARGIN_CELSIUS, UNDERSHOOT_MARGIN_CELSIUS
 from .device import DeviceState, DeviceTracker
 from .entry_data import SatConfig
 from .helpers import (
-    clamp,
     event_timestamp,
     float_value,
     int_value,
@@ -118,7 +117,6 @@ class SatHeatingControl:
         self._requested_setpoints: deque[RequestedSetpointSample] = deque()
 
         self._command_lock = asyncio.Lock()
-        self._flame_off_hold_setpoint: Optional[float] = None
         self._coordinator_listener_remove: Optional[Callable[[], None]] = None
         self._pwm_cycle_listener_remove: Optional[Callable[[], None]] = None
 
@@ -308,9 +306,10 @@ class SatHeatingControl:
             self._compute_relative_modulation_value()
 
             if self.control_mode == CycleControlMode.PWM:
-                self._compute_pwm_control_setpoint(demand.requested_setpoint)
-                # Also bound retained setpoints during ignition or missing telemetry.
-                self._control_setpoint = min(self._control_setpoint, self._config.limits.maximum_setpoint)
+                starting = self._compute_pwm_control_setpoint(demand.requested_setpoint)
+                # The fixed native PWM startup request has its own independent limit.
+                if not starting:
+                    self._control_setpoint = min(self._control_setpoint, self._config.limits.maximum_setpoint)
 
             if self.control_mode == CycleControlMode.CONTINUOUS:
                 self._compute_continuous_control_setpoint(demand.requested_setpoint)
@@ -332,7 +331,6 @@ class SatHeatingControl:
             and 0 <= demand.timestamp - flame_off_since < self._config.pwm.minimum_off_seconds
         ):
             self._control_setpoint = MINIMUM_SETPOINT
-            self._flame_off_hold_setpoint = None
 
         await self._coordinator.async_set_control_setpoint(self._control_setpoint)
         await self._coordinator.async_set_control_max_relative_modulation(self._relative_modulation_value)
@@ -562,89 +560,43 @@ class SatHeatingControl:
 
         return demand.requested_setpoint >= pwm_state.effective_on_temperature + OVERSHOOT_MARGIN_CELSIUS
 
-    def _compute_pwm_control_setpoint(self, requested_setpoint: float) -> None:
-        """Apply the PWM setpoint override based on the current device state."""
+    def _compute_pwm_control_setpoint(self, requested_setpoint: float) -> bool:
+        """Apply the PWM setpoint override; return True only for native startup."""
         config = self._config
         device_state = self._coordinator.state
 
         if device_state.hot_water_active or requested_setpoint <= COLD_SETPOINT:
-            return
+            return False
 
         if self._pwm.status == PWMStatus.OFF:
             self._control_setpoint = MINIMUM_SETPOINT
-            return
+            return False
 
         if not self._coordinator.supports_setpoint_management:
             self._control_setpoint = requested_setpoint
-            return
+            return False
 
         if isinstance(self._pwm, HeatIntervalPWM):
             self._control_setpoint = self._pwm.control_setpoint(requested_setpoint)
-            return
+            return False
 
-        if not device_state.flame_active:
-            if (flame_off_hold_setpoint := self._flame_off_hold_setpoint_for(device_state)) is None:
-                _LOGGER.warning("Setpoint override (flame off): no return or flow temperature found.")
-                return
-
-            self._control_setpoint = flame_off_hold_setpoint
-            self._flame_off_hold_setpoint = flame_off_hold_setpoint
-
-            _LOGGER.debug(
-                "Setpoint override (flame off): return=%s flow=%s offset=%.1f°C -> %.1f°C (intended=%.1f°C)",
-                device_state.return_temperature, device_state.flow_temperature, config.flame_off_setpoint_offset_celsius, flame_off_hold_setpoint, requested_setpoint,
-            )
-
-            return
-
-        elapsed_since_flame_on = self._elapsed_since_flame_on()
-        suppression_delay = config.modulation_suppression_delay_seconds
-
-        if elapsed_since_flame_on < suppression_delay:
-            remaining_hold = suppression_delay - elapsed_since_flame_on
-            if self._flame_off_hold_setpoint is None:
-                self._flame_off_hold_setpoint = self._flame_off_hold_setpoint_for(device_state)
-
-            if self._flame_off_hold_setpoint is not None:
-                _LOGGER.debug(
-                    "Setpoint override hold: using flame-off setpoint %.1f°C for %.1fs more.",
-                    self._flame_off_hold_setpoint, remaining_hold,
-                )
-
-                self._control_setpoint = self._flame_off_hold_setpoint
-                return
-
-            _LOGGER.debug(
-                "Setpoint override pending: waiting %.1fs more (elapsed=%.1fs, delay=%.1fs).",
-                remaining_hold, elapsed_since_flame_on, suppression_delay,
-            )
-
-            return
+        if (not device_state.flame_active
+                or self._elapsed_since_flame_on() < config.modulation_suppression_delay_seconds):
+            self._control_setpoint = config.pwm_start_setpoint_celsius
+            _LOGGER.debug("Native PWM startup: fixed setpoint %.1f°C", self._control_setpoint)
+            return True
 
         if (flow_temperature := device_state.flow_temperature) is None:
             _LOGGER.warning("Setpoint override (flow temperature): no flow temperature found.")
-            return
+            return False
 
-        self._flame_off_hold_setpoint = None
         flow_offset = config.modulation_suppression_offset_celsius
-        suppressed_setpoint = flow_temperature - flow_offset
-
+        self._control_setpoint = flow_temperature - flow_offset
         _LOGGER.debug(
             "Setpoint override (suppression): flow=%.1f°C offset=%.1f°C -> %.1f°C (requested=%.1f°C)",
-            flow_temperature, flow_offset, suppressed_setpoint, requested_setpoint,
+            flow_temperature, flow_offset, self._control_setpoint, requested_setpoint,
         )
-
-        self._control_setpoint = suppressed_setpoint
-
-    def _flame_off_hold_setpoint_for(self, device_state: DeviceState) -> Optional[float]:
-        """Return the setpoint that keeps a burner asking for heat, from the return or else the flow temperature."""
-        if (reference_temperature := device_state.return_temperature) is None:
-            reference_temperature = device_state.flow_temperature
-
-        if reference_temperature is None:
-            return None
-
-        return clamp(reference_temperature + self._config.flame_off_setpoint_offset_celsius, COLD_SETPOINT, self._config.limits.maximum_setpoint)
+        return False
 
     def _elapsed_since_flame_on(self) -> float:
         """The tracker may not have seen the current ignition yet, in which case the flame has just come on."""

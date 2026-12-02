@@ -188,17 +188,13 @@
       "advanced": {
         "data": {
           "pwm_heat_intervals": "Heat interval PWM (experimental)",
-          "pwm_startup_seconds": "Startup boost after ignition",
           "pwm_minimum_off_seconds": "Minimum heating pause",
           "error_monitoring": "Enable error monitoring",
           "climate_valve_offset": "Climate valve offset",
-          "flame_off_setpoint_offset_celsius": "Flame-off setpoint offset",
           "force_pulse_width_modulation": "Force Pulse Width Modulation",
           "maximum_consumption": "Maximum Consumption",
           "maximum_relative_modulation": "Maximum Relative Modulation",
           "minimum_consumption": "Minimum Consumption",
-          "modulation_suppression_delay_seconds": "Modulation suppression delay",
-          "modulation_suppression_offset_celsius": "Modulation suppression offset",
           "flow_setpoint_offset_celsius": "Flow setpoint offset",
           "minimum_boiler_pressure": "Minimum boiler pressure",
           "maximum_boiler_pressure": "Maximum boiler pressure",
@@ -215,15 +211,11 @@
         },
         "data_description": {
           "pwm_heat_intervals": "Uses a bounded startup request, demand-based regulation and explicit heating pauses; overrides automatic PWM switching.",
-          "pwm_startup_seconds": "Duration of the startup request after detected ignition (seconds).",
-          "pwm_minimum_off_seconds": "Minimum time without heating demand between intervals (seconds).",
+          "pwm_minimum_off_seconds": "Minimum off time after detected flame loss, independent of PWM mode (seconds). Set to 0 to disable.",
           "climate_valve_offset": "Temperature gap (target vs current) required to treat a valve as open.",
-          "flame_off_setpoint_offset_celsius": "When the flame is off, hold a temporary setpoint at return temperature + offset (Pulse Width Modulation only).",
           "maximum_consumption": "Gas use at maximum modulation, used for consumption estimation.",
           "maximum_relative_modulation": "Cap the boiler modulation percentage (0–100) to limit maximum output.",
           "minimum_consumption": "Gas use at minimum modulation, used for consumption estimation.",
-          "modulation_suppression_delay_seconds": "Time after flame-on before suppression can apply (Pulse Width Modulation only).",
-          "modulation_suppression_offset_celsius": "How much to lower the flow setpoint during suppression (Pulse Width Modulation only).",
           "flow_setpoint_offset_celsius": "Minimum offset below boiler temperature when clamping setpoint (continuous mode).",
           "minimum_boiler_pressure": "Lower pressure threshold for health detection (bar).",
           "maximum_boiler_pressure": "Upper pressure threshold for health detection (bar).",
@@ -333,6 +325,21 @@
         "data_description": {
           "fixed": "Presets never change the target temperature of this room.",
           "own": "Only the ticked presets use the temperature set below; the others follow the house preset."
+        }
+      },
+      "pwm_settings": {
+        "title": "PWM settings",
+        "data": {
+          "pwm_startup_seconds": "Startup boost after ignition",
+          "modulation_suppression_delay_seconds": "Modulation suppression delay",
+          "modulation_suppression_offset_celsius": "Modulation suppression offset",
+          "pwm_start_setpoint_celsius": "Startup setpoint"
+        },
+        "data_description": {
+          "pwm_startup_seconds": "Duration of the startup request after detected ignition (seconds).",
+          "modulation_suppression_delay_seconds": "Time after flame-on before suppression can apply (Pulse Width Modulation only).",
+          "modulation_suppression_offset_celsius": "How much to lower the flow setpoint during suppression (Pulse Width Modulation only).",
+          "pwm_start_setpoint_celsius": "Fixed flow setpoint before ignition and during the modulation suppression delay. May exceed the normal heating maximum setpoint. Boiler-side limits still apply."
         }
       }
     }

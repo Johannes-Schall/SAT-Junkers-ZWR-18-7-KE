@@ -9,7 +9,7 @@ from homeassistant.components.climate import HVACMode
 
 from custom_components.sat.const import (
     COLD_SETPOINT,
-    CONF_FLAME_OFF_SETPOINT_OFFSET_CELSIUS,
+    CONF_PWM_START_SETPOINT_CELSIUS,
     CONF_FLOW_SETPOINT_OFFSET_CELSIUS,
     CONF_FORCE_PULSE_WIDTH_MODULATION,
     CONF_HEATING_SYSTEM,
@@ -208,7 +208,7 @@ async def test_pwm_suppression_applied(hass, coordinator, monkeypatch):
     assert heating_control.control_setpoint == 49.0
 
 
-async def test_pwm_flame_off_return_offset(hass, monkeypatch, coordinator):
+async def test_pwm_flame_off_uses_fixed_start_setpoint(hass, monkeypatch, coordinator):
     _update_coordinator_config(coordinator)
     monkeypatch.setattr(type(coordinator), "return_temperature", property(lambda self: 30.0))
 
@@ -220,7 +220,7 @@ async def test_pwm_flame_off_return_offset(hass, monkeypatch, coordinator):
 
     await heating_control.update(_make_demand(40.0))
 
-    assert heating_control.control_setpoint == 30.0 + OPTIONS_DEFAULTS[CONF_FLAME_OFF_SETPOINT_OFFSET_CELSIUS]
+    assert heating_control.control_setpoint == OPTIONS_DEFAULTS[CONF_PWM_START_SETPOINT_CELSIUS]
 
 
 async def test_flame_off_setpoint_held_until_suppression_delay(hass, monkeypatch, coordinator):
@@ -235,7 +235,7 @@ async def test_flame_off_setpoint_held_until_suppression_delay(hass, monkeypatch
 
     await heating_control.update(_make_demand(40.0))
 
-    assert heating_control.control_setpoint == 30.0 + OPTIONS_DEFAULTS[CONF_FLAME_OFF_SETPOINT_OFFSET_CELSIUS]
+    assert heating_control.control_setpoint == OPTIONS_DEFAULTS[CONF_PWM_START_SETPOINT_CELSIUS]
 
     await coordinator.async_set_heater_state(HeaterState.ON)
     await coordinator.async_set_boiler_temperature(50.0)
@@ -245,7 +245,7 @@ async def test_flame_off_setpoint_held_until_suppression_delay(hass, monkeypatch
 
     await heating_control.update(_make_demand(40.0))
 
-    assert heating_control.control_setpoint == 30.0 + OPTIONS_DEFAULTS[CONF_FLAME_OFF_SETPOINT_OFFSET_CELSIUS]
+    assert heating_control.control_setpoint == OPTIONS_DEFAULTS[CONF_PWM_START_SETPOINT_CELSIUS]
 
 
 async def test_enables_pwm_on_sustained_overshoot(heating_control, coordinator):
@@ -629,7 +629,7 @@ async def test_fresh_ignition_keeps_flame_off_hold_when_tracker_lags(hass, monke
     await coordinator.async_set_heater_state(HeaterState.OFF)
     await heating_control.update(_make_demand(40.0))
 
-    hold = 30.0 + OPTIONS_DEFAULTS[CONF_FLAME_OFF_SETPOINT_OFFSET_CELSIUS]
+    hold = OPTIONS_DEFAULTS[CONF_PWM_START_SETPOINT_CELSIUS]
     assert heating_control.control_setpoint == hold
 
     await coordinator.async_set_heater_state(HeaterState.ON)
@@ -642,7 +642,7 @@ async def test_fresh_ignition_keeps_flame_off_hold_when_tracker_lags(hass, monke
     assert heating_control.control_setpoint == hold
 
 
-async def test_fresh_ignition_without_hold_derives_it_from_return_temperature(hass, monkeypatch, coordinator):
+async def test_fresh_ignition_uses_fixed_start_setpoint(hass, monkeypatch, coordinator):
     _update_coordinator_config(coordinator)
     monkeypatch.setattr(type(coordinator), "return_temperature", property(lambda self: 30.0))
 
@@ -656,10 +656,10 @@ async def test_fresh_ignition_without_hold_derives_it_from_return_temperature(ha
 
     await heating_control.update(_make_demand(40.0))
 
-    assert heating_control.control_setpoint == 30.0 + OPTIONS_DEFAULTS[CONF_FLAME_OFF_SETPOINT_OFFSET_CELSIUS]
+    assert heating_control.control_setpoint == OPTIONS_DEFAULTS[CONF_PWM_START_SETPOINT_CELSIUS]
 
 
-async def test_pwm_flame_off_without_return_temperature_offsets_the_flow(hass, monkeypatch, coordinator):
+async def test_pwm_flame_off_without_return_temperature_uses_fixed_setpoint(hass, monkeypatch, coordinator):
     _update_coordinator_config(coordinator)
     monkeypatch.setattr(type(coordinator), "return_temperature", property(lambda self: None))
 
@@ -673,10 +673,10 @@ async def test_pwm_flame_off_without_return_temperature_offsets_the_flow(hass, m
 
     await heating_control.update(_make_demand(40.0))
 
-    assert heating_control.control_setpoint == 35.0 + OPTIONS_DEFAULTS[CONF_FLAME_OFF_SETPOINT_OFFSET_CELSIUS]
+    assert heating_control.control_setpoint == OPTIONS_DEFAULTS[CONF_PWM_START_SETPOINT_CELSIUS]
 
 
-async def test_fresh_ignition_without_return_temperature_holds_from_the_flow(hass, monkeypatch, coordinator):
+async def test_fresh_ignition_without_return_temperature_uses_fixed_setpoint(hass, monkeypatch, coordinator):
     _update_coordinator_config(coordinator)
     monkeypatch.setattr(type(coordinator), "return_temperature", property(lambda self: None))
 
@@ -690,7 +690,7 @@ async def test_fresh_ignition_without_return_temperature_holds_from_the_flow(has
 
     await heating_control.update(_make_demand(40.0))
 
-    assert heating_control.control_setpoint == 37.0 + OPTIONS_DEFAULTS[CONF_FLAME_OFF_SETPOINT_OFFSET_CELSIUS]
+    assert heating_control.control_setpoint == OPTIONS_DEFAULTS[CONF_PWM_START_SETPOINT_CELSIUS]
 
 
 async def _saturated_demand(heating_control, coordinator, monkeypatch, target_changed_seconds_ago: float) -> None:
@@ -921,16 +921,16 @@ async def test_backend_that_never_returns_does_not_block_the_next_command(heatin
     assert coordinator.released is True
 
 @pytest.mark.parametrize(
-    ("flow_temperature", "previous_setpoint", "hold_setpoint", "ignition_elapsed", "expected"),
+    ("flow_temperature", "previous_setpoint", "ignition_elapsed", "expected"),
     [
-        (80.0, 45.0, None, 21.0, 68.0),  # Suppression must not exceed the limit.
-        (60.0, 45.0, None, 21.0, 59.0),  # Normal suppression is unchanged.
-        (70.0, 75.0, 75.0, 5.0, 68.0),  # Retained ignition hold is bounded.
+        (80.0, 45.0, 21.0, 68.0),  # Suppression must not exceed the limit.
+        (60.0, 45.0, 21.0, 59.0),  # Normal suppression is unchanged.
+        (70.0, 75.0, 5.0, 75.0),  # Startup can exceed normal maximum.
     ],
 )
 async def test_pwm_setpoint_respects_configured_maximum(
     hass, coordinator, monkeypatch, flow_temperature, previous_setpoint,
-    hold_setpoint, ignition_elapsed, expected,
+    ignition_elapsed, expected,
 ):
     _update_coordinator_config(coordinator)
     config = SatConfig(
@@ -939,6 +939,7 @@ async def test_pwm_setpoint_respects_configured_maximum(
         options={
             **coordinator._config.options,
             CONF_MAXIMUM_SETPOINT: 68.0,
+            CONF_PWM_START_SETPOINT_CELSIUS: 75.0,
             CONF_FORCE_PULSE_WIDTH_MODULATION: True,
         },
     )
@@ -949,7 +950,6 @@ async def test_pwm_setpoint_respects_configured_maximum(
     await coordinator.async_set_heater_state(HeaterState.ON)
     await coordinator.async_set_boiler_temperature(flow_temperature)
     heating_control._control_setpoint = previous_setpoint
-    heating_control._flame_off_hold_setpoint = hold_setpoint
     monkeypatch.setattr(heating_control, "_elapsed_since_flame_on", lambda: ignition_elapsed)
 
     command = AsyncMock(wraps=coordinator.async_set_control_setpoint)
