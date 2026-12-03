@@ -210,7 +210,7 @@
           "solar_gain_setpoint_offset_celsius": "Offset setpoint per guadagno solare",
           "target_temperature_step": "Passo della Temperatura Target",
           "thermal_comfort": "Comfort Termico",
-          "flame_off_setpoint_offset_celsius": "Offset setpoint a fiamma spenta",
+          "pwm_start_setpoint_celsius": "Temperatura di avvio",
           "modulation_suppression_delay_seconds": "Ritardo soppressione della modulazione"
         },
         "data_description": {
@@ -231,7 +231,7 @@
           "simulation": "Abilita la modalità simulazione (non vengono inviati comandi reali alla caldaia).",
           "error_monitoring": "Invia gli errori relativi a SAT a Sentry per aiutare la diagnosi.",
           "force_pulse_width_modulation": "Forza la Modulazione di Larghezza di Impulso anche quando è disponibile la modulazione (utile per controllo a relè).",
-          "flame_off_setpoint_offset_celsius": "Con fiamma spenta, mantiene un setpoint temporaneo a ritorno + offset (solo Modulazione di Larghezza di Impulso).",
+          "pwm_start_setpoint_celsius": "Temperatura di mandata richiesta fissa prima dell'accensione e durante il ritardo di soppressione della modulazione. Può superare la temperatura massima richiesta per il riscaldamento normale. Restano validi i limiti della caldaia.",
           "modulation_suppression_delay_seconds": "Tempo dopo l'accensione della fiamma prima della soppressione (solo Modulazione di Larghezza di Impulso).",
           "modulation_suppression_offset_celsius": "Riduzione del setpoint di mandata durante la soppressione (solo Modulazione di Larghezza di Impulso).",
           "flow_setpoint_offset_celsius": "Scarto minimo sotto la temperatura della caldaia durante il limite del setpoint (modalità continua).",
