@@ -22,6 +22,9 @@ from custom_components.sat.const import (
     CONF_PWM_HEAT_INTERVALS,
     CONF_PWM_MINIMUM_OFF_SECONDS,
     CONF_PWM_STARTUP_SECONDS,
+    CONF_PWM_START_SETPOINT_CELSIUS,
+    CONF_MODULATION_SUPPRESSION_DELAY_SECONDS,
+    CONF_MODULATION_SUPPRESSION_OFFSET_CELSIUS,
     MINIMUM_SETPOINT,
 )
 from custom_components.sat.coordinator.fake import SatFakeCoordinator
@@ -44,6 +47,10 @@ class Trace:
         config = make_config(options={
             CONF_FORCE_PULSE_WIDTH_MODULATION: True,
             CONF_MAXIMUM_SETPOINT: 68.0,
+            CONF_PWM_START_SETPOINT_CELSIUS: 65.0,
+            CONF_MODULATION_SUPPRESSION_DELAY_SECONDS: 20,
+            CONF_MODULATION_SUPPRESSION_OFFSET_CELSIUS: 1.0,
+            CONF_PWM_MINIMUM_OFF_SECONDS: 600,
             **(options or {}),
         })
         self.coordinator = SatFakeCoordinator(hass, config)
@@ -79,26 +86,31 @@ class Trace:
     ("pre_flow", "requested", "ignition_flow", "flow_after_20s"),
     [(28.6, 43.7, 30.0, 43.5), (26.2, 47.8, 26.1, 40.5)],
 )
-async def test_legacy_pwm_ignition_replay(hass, monkeypatch, pre_flow, requested, ignition_flow, flow_after_20s):
+async def test_native_pwm_ignition_replay(hass, monkeypatch, pre_flow, requested, ignition_flow, flow_after_20s):
     trace = Trace(hass, monkeypatch)
-    # At 13:26 the starting request was above room demand; at 14:26 below.
-    initial = min(pre_flow + 18, 68)
+    # Native PWM uses a fixed ignition request, independent of flow.
+    initial = 65.0
     assert await trace.step(0, pre_flow, False, requested) == pytest.approx(initial)
     assert await trace.step(10, ignition_flow, True, requested) == pytest.approx(initial)
     assert await trace.step(20, (ignition_flow + flow_after_20s) / 2, True, requested) == pytest.approx(initial)
     assert await trace.step(30, flow_after_20s, True, requested) == pytest.approx(flow_after_20s - 1)
 
 
-async def test_legacy_pwm_reasserts_heat_after_short_burn(hass, monkeypatch):
+async def test_native_pwm_withdraws_heat_after_short_burn(hass, monkeypatch):
     trace = Trace(hass, monkeypatch)
     await trace.step(0, 26.2, False)
     await trace.step(10, 26.1, True)
     await trace.step(20, 33.0, True)
     assert await trace.step(30, 40.5, True) == pytest.approx(39.5)
-    # 14:26:35: burner stops at 48 C; SAT raises the request again.
-    assert await trace.step(40, 48.0, False, 48.2) == pytest.approx(66.0)
-    assert trace.control.pwm_state.status == PWMStatus.ON
-    assert await trace.step(50, 45.3, False, 48.2) == pytest.approx(63.3)
+    # The physical burn ended after 30 seconds; enforce a real pause.
+    assert await trace.step(40, 48.0, False, 48.2) == MINIMUM_SETPOINT
+    assert trace.control.pwm_state.status == PWMStatus.OFF
+    assert trace.control.pwm_state.last_burn_seconds == pytest.approx(30.0)
+    assert await trace.step(50, 45.3, False, 48.2) == MINIMUM_SETPOINT
+    assert await trace.step(639, 26.0, False, 48.2) == MINIMUM_SETPOINT
+    # Even after the pause has elapsed, hot flow must block ignition.
+    assert await trace.step(640, 50.0, False, 48.2) == MINIMUM_SETPOINT
+    assert await trace.step(650, 26.0, False, 48.2) == 65.0
 
 def interval_trace(hass, monkeypatch, *, forced=True):
     return Trace(hass, monkeypatch, {
@@ -349,7 +361,7 @@ async def test_interval_pwm_reduces_restarts_in_simplified_feedback_model(hass, 
             command = await trace.step(now, flow, flame)
         return starts
 
-    legacy_starts = await run(Trace(hass, monkeypatch))
+    native_starts = await run(Trace(hass, monkeypatch))
     interval_starts = await run(interval_trace(hass, monkeypatch))
     assert 0 < interval_starts <= 4
-    assert interval_starts < legacy_starts
+    assert interval_starts < native_starts
