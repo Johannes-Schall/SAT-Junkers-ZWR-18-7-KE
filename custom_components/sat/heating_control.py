@@ -39,7 +39,7 @@ from .helpers import (
     timestamp,
 )
 from .manufacturers.geminox import Geminox
-from .pwm import PWM, PWMState
+from .pwm import BurnerAwarePWM, PWM, PWMState
 from .interval_pwm import HeatIntervalPWM
 from .types import BoilerStatus, CycleControlMode, HeaterState, PWMStatus, RelativeModulationState
 
@@ -102,11 +102,12 @@ class SatHeatingControl:
         self._device_tracker: DeviceTracker = DeviceTracker()
         self._boiler_health: BoilerHealthMonitor = BoilerHealthMonitor(config)
 
-        self._pwm: PWM = (
-            HeatIntervalPWM(config.pwm, config.heating_system, config.limits.maximum_setpoint)
-            if config.pwm.heat_intervals and coordinator.supports_setpoint_management
-            else PWM(config.pwm, config.heating_system)
-        )
+        if config.pwm.heat_intervals and coordinator.supports_setpoint_management:
+            self._pwm: PWM = HeatIntervalPWM(config.pwm, config.heating_system, config.limits.maximum_setpoint)
+        elif config.pwm.force_pulse_width_modulation and coordinator.supports_setpoint_management:
+            self._pwm = BurnerAwarePWM(config.pwm, config.heating_system)
+        else:
+            self._pwm = PWM(config.pwm, config.heating_system)
         self._cycle_tracker: CycleTracker = CycleTracker(self._hass, self._cycles)
 
         self._control_setpoint: float = MINIMUM_SETPOINT
@@ -280,6 +281,8 @@ class SatHeatingControl:
         self._last_requested_setpoint = demand.requested_setpoint
         self._last_outside_temperature = demand.outside_temperature
         self._record_requested_setpoint(demand)
+        if isinstance(self._pwm, BurnerAwarePWM):
+            self._pwm.observe(self._coordinator.state, demand.timestamp)
 
         if demand.heater_state == HeaterState.ON:
             if self._pulse_width_modulation_forced:
@@ -331,6 +334,8 @@ class SatHeatingControl:
             and 0 <= demand.timestamp - flame_off_since < self._config.pwm.minimum_off_seconds
         ):
             self._control_setpoint = MINIMUM_SETPOINT
+            if isinstance(self._pwm, BurnerAwarePWM):
+                self._pwm.suspend(demand.timestamp)
 
         await self._coordinator.async_set_control_setpoint(self._control_setpoint)
         await self._coordinator.async_set_control_max_relative_modulation(self._relative_modulation_value)
@@ -341,6 +346,8 @@ class SatHeatingControl:
 
     def _handle_coordinator_update(self, time: Optional[datetime] = None) -> None:
         """Track device and cycle state on coordinator updates."""
+        if isinstance(self._pwm, BurnerAwarePWM):
+            self._pwm.observe(self._coordinator.state, event_timestamp(time))
         self._device_tracker.update(
             timestamp=event_timestamp(time),
             last_cycle=self.last_cycle,
@@ -564,6 +571,10 @@ class SatHeatingControl:
         """Apply the PWM setpoint override; return True only for native startup."""
         config = self._config
         device_state = self._coordinator.state
+
+        if isinstance(self._pwm, BurnerAwarePWM) and self._pwm.status == PWMStatus.OFF:
+            self._control_setpoint = MINIMUM_SETPOINT
+            return False
 
         if device_state.hot_water_active or requested_setpoint <= COLD_SETPOINT:
             return False
