@@ -1,5 +1,6 @@
 import logging
-from dataclasses import dataclass
+import math
+from dataclasses import dataclass, replace
 from typing import Optional, Tuple, TYPE_CHECKING
 
 from homeassistant.core import State
@@ -26,6 +27,8 @@ class PWMState:
     last_switched_at: Optional[float] = None
     effective_on_temperature: Optional[float] = None
     floor_observed: bool = False
+    last_burn_seconds: Optional[float] = None
+    calculated_pause_seconds: Optional[int] = None
 
     @property
     def floor_known(self) -> bool:
@@ -381,3 +384,122 @@ class PWM:
 
         _LOGGER.debug("Maximum duty cycle exceeded. Setting on_time: %d seconds, off_time: %d seconds.", on_time, off_time)
         return int(on_time), int(off_time)
+
+
+class BurnerAwarePWM(PWM):
+    """Native forced PWM timed from observed heating burns, not requests."""
+
+    def __init__(self, config: PwmConfig, heating_system: HeatingSystem):
+        super().__init__(config, heating_system)
+        self._burn_started_at: Optional[float] = None
+        self._last_burn_seconds: Optional[float] = None
+        self._pause_started_at: Optional[float] = None
+        self._last_observed_at: Optional[float] = None
+        self._flame_was_active = False
+        self._calculated_pause_seconds: Optional[int] = None
+
+    @property
+    def state(self) -> PWMState:
+        return replace(
+            super().state,
+            last_burn_seconds=self._last_burn_seconds,
+            calculated_pause_seconds=self._calculated_pause_seconds,
+        )
+
+    def observe(self, device_state: DeviceState, timestamp: float) -> None:
+        """Track real flame edges even while heating demand is suspended."""
+        if self._last_observed_at is not None and timestamp < self._last_observed_at:
+            return
+
+        first_observation = self._last_observed_at is None
+        self._last_observed_at = timestamp
+        if self._flame_was_active and not device_state.flame_active:
+            self._pause_started_at = timestamp
+        self._flame_was_active = device_state.flame_active
+
+        heating_burn = device_state.flame_active and not device_state.hot_water_active
+        if heating_burn:
+            if self._burn_started_at is None:
+                self._burn_started_at = timestamp
+            return
+
+        if self._burn_started_at is not None:
+            self._last_burn_seconds = max(0.0, timestamp - self._burn_started_at)
+            self._burn_started_at = None
+            self._pause_started_at = timestamp
+            self.suspend(timestamp)
+            _LOGGER.info("Heating flame ended after %.0fs; PWM pause starts.", self._last_burn_seconds)
+        elif first_observation and self.status == PWMStatus.OFF:
+            # A restored phase does not prove when the physical flame went out.
+            self._pause_started_at = timestamp
+
+    def update(self, device_state: DeviceState, requested_setpoint: float, timestamp: float) -> None:
+        self.observe(device_state, timestamp)
+        if not self.enabled:
+            return
+
+        if device_state.hot_water_active or device_state.flow_temperature is None:
+            self.suspend(timestamp)
+            self._status = PWMStatus.OFF
+            return
+
+        heating_burn = device_state.flame_active
+        flow = device_state.flow_temperature
+
+        if self.status == PWMStatus.ON and heating_burn:
+            if self._flame_on_at is None or self._waiting_for_flame_on:
+                self._flame_on_at = self._burn_started_at
+                self._last_update = self._flame_on_at
+                self._waiting_for_flame_on = False
+            if timestamp - self._flame_on_at >= HEATER_STARTUP_TIMEFRAME:
+                self._observe_floor(flow, timestamp)
+
+        on, off = self._calculate_duty_cycle(requested_setpoint, device_state)
+        self._duty_cycle = (on, off)
+        duty = self._last_duty_cycle_percentage or 0.0
+        minimum = self._config.minimum_off_seconds
+        # A zero duty cycle has no finite calculated pause and cannot start.
+        self._calculated_pause_seconds = (
+            max(minimum, math.ceil((self._last_burn_seconds or 0.0) * (1 - duty) / duty))
+            if duty > 0 else None
+        )
+
+        self._cycle_starts = [start for start in self._cycle_starts if timestamp - start <= 3600]
+
+        if self.status == PWMStatus.ON:
+            if not heating_burn:
+                # A pending ignition must also remain thermally justified.
+                if (flow >= requested_setpoint or on == 0
+                        or timestamp - self._last_update >= PWM_IGNITION_TIMEOUT_SECONDS):
+                    self.suspend(timestamp)
+                    self._pause_started_at = timestamp
+                return
+
+            # Keep the original minimum ON hold for an established burn.
+            # Actual flame loss, observed above, ends it immediately.
+            if timestamp - self._flame_on_at >= max(HEATER_STARTUP_TIMEFRAME, on):
+                self.suspend(timestamp)
+            return
+
+        # Do not cancel an OFF command while the physical flame is still on.
+        # An already burning heater can be adopted on initial activation.
+        if heating_burn and self.status != PWMStatus.IDLE:
+            return
+
+        if not heating_burn:
+            self._status = PWMStatus.OFF
+            if flow >= requested_setpoint or on < HEATER_STARTUP_TIMEFRAME:
+                return
+            if self._pause_started_at is not None:
+                pause = self._calculated_pause_seconds
+                if pause is None or timestamp - self._pause_started_at < pause:
+                    return
+
+        self._status = PWMStatus.ON
+        self._last_update = timestamp
+        self._waiting_for_flame_on = not heating_burn
+        self._flame_on_at = self._burn_started_at if heating_burn else None
+        self._floor_observed_at = None
+        # Retain this counter for diagnostics, but never use it as a start quota.
+        self._cycle_starts.append(timestamp)
+        _LOGGER.info("Starting burner-aware PWM: flow=%.1f requested=%.1f duty=%.2f", flow, requested_setpoint, duty)
