@@ -210,7 +210,7 @@
           "solar_gain_setpoint_offset_celsius": "Desfase de setpoint por ganancia solar",
           "target_temperature_step": "Paso de Temperatura Objetivo",
           "thermal_comfort": "Confort Térmico",
-          "flame_off_setpoint_offset_celsius": "Desfase de consigna con llama apagada",
+          "pwm_start_setpoint_celsius": "Temperatura de arranque",
           "modulation_suppression_delay_seconds": "Retardo de supresión de modulación"
         },
         "data_description": {
@@ -231,7 +231,7 @@
           "simulation": "Activar modo de simulación (no se envían comandos reales a la caldera).",
           "error_monitoring": "Envía errores relacionados con SAT a Sentry para ayudar a diagnosticar problemas.",
           "force_pulse_width_modulation": "Forzar la Modulación de Ancho de Pulso aunque haya control de modulación disponible (útil para control por relé).",
-          "flame_off_setpoint_offset_celsius": "Con la llama apagada, mantiene un setpoint temporal en retorno + offset (solo Modulación de Ancho de Pulso).",
+          "pwm_start_setpoint_celsius": "Consigna fija de temperatura de impulsión antes del encendido y durante el retardo de supresión de la modulación. Puede superar la consigna máxima de calefacción normal. Se mantienen los límites de la caldera.",
           "modulation_suppression_delay_seconds": "Tiempo tras encender la llama antes de aplicar la supresión (solo Modulación de Ancho de Pulso).",
           "modulation_suppression_offset_celsius": "Cuánto se reduce el setpoint de impulsión durante la supresión (solo Modulación de Ancho de Pulso).",
           "flow_setpoint_offset_celsius": "Separación mínima por debajo de la temperatura de la caldera al limitar el setpoint (modo continuo).",
