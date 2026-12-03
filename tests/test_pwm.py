@@ -10,7 +10,7 @@ from custom_components.sat.device import DeviceState
 from custom_components.sat.entry_data import PwmConfig
 from custom_components.sat.const import HEATER_STARTUP_TIMEFRAME, PWM_IGNITION_TIMEOUT_SECONDS
 from custom_components.sat.helpers import timestamp as wall_clock
-from custom_components.sat.pwm import PWM
+from custom_components.sat.pwm import BurnerAwarePWM, PWM
 from custom_components.sat.types import CycleClassification, HeatingSystem, PWMStatus
 from custom_components.sat.types import CycleControlMode, CycleKind, Percentiles
 
@@ -665,3 +665,104 @@ def test_hourly_cap_survives_disable_and_enable(pwm: PWM):
 
     assert pwm.cycles_this_hour == 4
     assert pwm.status is PWMStatus.OFF
+
+
+@pytest.fixture
+def burner_pwm():
+    controller = BurnerAwarePWM(
+        PwmConfig(cycles_per_hour=4, duty_cycle_seconds=780,
+                  maximum_relative_modulation=100,
+                  force_pulse_width_modulation=True, minimum_off_seconds=600),
+        HeatingSystem.RADIATORS,
+    )
+    controller.enable()
+    controller._effective_on_temperature = 60.0
+    return controller
+
+
+def _burner_update(controller, moment, duty=0.6, flame=False, flow=23.0, dhw=False):
+    base = controller._heating_system.base_offset
+    request = base + duty * (60.0 - base)
+    controller.update(
+        device_state=_make_device_state(flame_active=flame, flow_temperature=flow, hot_water_active=dhw),
+        requested_setpoint=request,
+        timestamp=moment,
+    )
+
+
+def test_burner_pwm_blocks_hot_flow_and_ignition_quota_is_not_enforced(burner_pwm):
+    burner_pwm._cycle_starts = [1.0, 2.0, 3.0, 4.0]
+    _burner_update(burner_pwm, 100.0, flow=59.0)
+    assert burner_pwm.status == PWMStatus.OFF
+    assert burner_pwm.cycles_this_hour == 4
+    _burner_update(burner_pwm, 110.0)
+    assert burner_pwm.status == PWMStatus.ON
+    assert burner_pwm.cycles_this_hour == 5
+
+
+def test_burner_pwm_short_burn_ends_phase_and_starts_minimum_pause(burner_pwm):
+    _burner_update(burner_pwm, 100.0)
+    _burner_update(burner_pwm, 110.0, flame=True, flow=65.0)
+    # A running flame is not interrupted just because flow exceeds demand.
+    assert burner_pwm.status == PWMStatus.ON
+    _burner_update(burner_pwm, 170.0, flow=65.0)
+    assert burner_pwm.status == PWMStatus.OFF
+    assert burner_pwm.state.last_burn_seconds == 60.0
+    assert burner_pwm.state.calculated_pause_seconds == 600
+    _burner_update(burner_pwm, 769.0)
+    assert burner_pwm.status == PWMStatus.OFF
+    _burner_update(burner_pwm, 770.0, flow=65.0)
+    assert burner_pwm.status == PWMStatus.OFF
+    _burner_update(burner_pwm, 771.0)
+    assert burner_pwm.status == PWMStatus.ON
+
+
+def test_burner_pwm_recalculates_pause_from_actual_burn_and_current_duty(burner_pwm):
+    _burner_update(burner_pwm, 100.0, duty=0.2)
+    _burner_update(burner_pwm, 110.0, duty=0.2, flame=True)
+    # No intermediate control samples: observe actual flame loss at 410.
+    _burner_update(burner_pwm, 410.0, duty=0.2)
+    assert burner_pwm.state.last_burn_seconds == 300.0
+    assert burner_pwm.state.calculated_pause_seconds == pytest.approx(1200, abs=1)
+    _burner_update(burner_pwm, 1010.0, duty=0.2)
+    assert burner_pwm.status == PWMStatus.OFF
+    _burner_update(burner_pwm, 1011.0, duty=0.8)
+    assert burner_pwm.state.calculated_pause_seconds == 600
+    assert burner_pwm.status == PWMStatus.ON
+
+
+def test_burner_pwm_pause_starts_at_actual_flame_off_not_at_stop_command(burner_pwm):
+    _burner_update(burner_pwm, 100.0, duty=0.2)
+    _burner_update(burner_pwm, 110.0, duty=0.2, flame=True, flow=60.0)
+    _burner_update(burner_pwm, 291.0, duty=0.2, flame=True, flow=60.0)
+    assert burner_pwm.status == PWMStatus.OFF
+    _burner_update(burner_pwm, 300.0, duty=0.8, flame=True)
+    assert burner_pwm.status == PWMStatus.OFF
+    _burner_update(burner_pwm, 310.0, duty=0.8)
+    assert burner_pwm.state.last_burn_seconds == 200.0
+    _burner_update(burner_pwm, 909.0, duty=0.8)
+    assert burner_pwm.status == PWMStatus.OFF
+    _burner_update(burner_pwm, 910.0, duty=0.8)
+    assert burner_pwm.status == PWMStatus.ON
+
+
+def test_burner_pwm_dhw_not_counted_as_heating_burn(burner_pwm):
+    _burner_update(burner_pwm, 100.0, flame=True, dhw=True)
+    assert burner_pwm.status == PWMStatus.OFF
+    _burner_update(burner_pwm, 130.0)
+    assert burner_pwm.state.last_burn_seconds is None
+    assert burner_pwm.status == PWMStatus.OFF
+    _burner_update(burner_pwm, 730.0)
+    assert burner_pwm.status == PWMStatus.ON
+
+
+def test_burner_pwm_pending_ignition_cancels_when_flow_gets_too_hot(burner_pwm):
+    _burner_update(burner_pwm, 100.0)
+    assert burner_pwm.status == PWMStatus.ON
+    _burner_update(burner_pwm, 110.0, flow=60.0)
+    assert burner_pwm.status == PWMStatus.OFF
+    assert burner_pwm.state.last_burn_seconds is None
+    _burner_update(burner_pwm, 709.0)
+    assert burner_pwm.status == PWMStatus.OFF
+    _burner_update(burner_pwm, 710.0)
+    assert burner_pwm.status == PWMStatus.ON
