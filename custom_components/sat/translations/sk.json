@@ -210,7 +210,7 @@
           "solar_gain_setpoint_offset_celsius": "Offset setpointu pri solárnom zisku",
           "target_temperature_step": "Krok cieľovej teploty",
           "thermal_comfort": "Tepelný komfort",
-          "flame_off_setpoint_offset_celsius": "Posun žiadanej teploty pri zhasnutom plameni",
+          "pwm_start_setpoint_celsius": "Teplota pri štarte",
           "modulation_suppression_delay_seconds": "Oneskorenie potlačenia modulácie"
         },
         "data_description": {
@@ -231,7 +231,7 @@
           "simulation": "Zapne režim simulácie (neodosielajú sa reálne príkazy kotlu).",
           "error_monitoring": "Odosiela chyby súvisiace so SAT do Sentry na diagnostiku.",
           "force_pulse_width_modulation": "Vynúti moduláciu šírky impulzu aj pri dostupnej modulácii (užitočné pre relé).",
-          "flame_off_setpoint_offset_celsius": "Pri vypnutej plameni drží dočasný setpoint na spiatočke + offset (len modulácia šírky impulzu).",
+          "pwm_start_setpoint_celsius": "Pevná požadovaná teplota prívodu pred zapálením a počas oneskorenia potlačenia modulácie. Môže prekročiť maximálnu požadovanú teplotu pri bežnom vykurovaní. Obmedzenia kotla naďalej platia.",
           "modulation_suppression_delay_seconds": "Čas po zapálení pred potlačením modulácie (len modulácia šírky impulzu).",
           "modulation_suppression_offset_celsius": "O koľko znížiť setpoint prívodu počas potlačenia (len modulácia šírky impulzu).",
           "flow_setpoint_offset_celsius": "Minimálny rozdiel pod teplotou kotla pri obmedzení setpointu (kontinuálny režim).",
