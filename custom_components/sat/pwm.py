@@ -434,6 +434,10 @@ class BurnerAwarePWM(PWM):
             self._pause_started_at = timestamp
 
     def update(self, device_state: DeviceState, requested_setpoint: float, timestamp: float) -> None:
+        # Demand calculation can lag behind a more recent coordinator sample.
+        # The passed device state is current; keep elapsed time monotonic.
+        if self._last_observed_at is not None:
+            timestamp = max(timestamp, self._last_observed_at)
         self.observe(device_state, timestamp)
         if not self.enabled:
             return
@@ -469,8 +473,11 @@ class BurnerAwarePWM(PWM):
         if self.status == PWMStatus.ON:
             if not heating_burn:
                 # A pending ignition must also remain thermally justified.
-                if (flow >= requested_setpoint or on == 0
-                        or timestamp - self._last_update >= PWM_IGNITION_TIMEOUT_SECONDS):
+                if flow >= requested_setpoint or on == 0:
+                    # No flame was observed: keep the original physical pause.
+                    self.suspend(timestamp)
+                elif timestamp - self._last_update >= PWM_IGNITION_TIMEOUT_SECONDS:
+                    # Avoid immediately retrying a failed ignition indefinitely.
                     self.suspend(timestamp)
                     self._pause_started_at = timestamp
                 return
