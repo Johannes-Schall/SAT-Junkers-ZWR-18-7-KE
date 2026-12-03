@@ -101,6 +101,14 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry, asyn
         SatControlDiagnosticSensor(*diagnostic_args, "pwm-off-time", "PWM Off Time",
                                    lambda control: control.pwm_state.off_time_seconds,
                                    UnitOfTime.SECONDS, SensorDeviceClass.DURATION),
+        SatControlDiagnosticSensor(*diagnostic_args, "pwm-duty-cycle", "PWM Duty Cycle",
+                                   lambda control: control.pwm_state.last_duty_cycle_percentage, "%"),
+        SatControlDiagnosticSensor(*diagnostic_args, "pwm-last-burn-time", "PWM Last Burn Time",
+                                   lambda control: control.pwm_state.last_burn_seconds,
+                                   UnitOfTime.SECONDS, SensorDeviceClass.DURATION),
+        SatControlDiagnosticSensor(*diagnostic_args, "pwm-calculated-pause", "PWM Calculated Pause",
+                                   lambda control: control.pwm_state.calculated_pause_seconds,
+                                   UnitOfTime.SECONDS, SensorDeviceClass.DURATION),
     ])
 
     if not entry_data.config.rooms_only:
