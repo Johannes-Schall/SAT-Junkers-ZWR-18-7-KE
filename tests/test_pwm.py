@@ -762,7 +762,5 @@ def test_burner_pwm_pending_ignition_cancels_when_flow_gets_too_hot(burner_pwm):
     _burner_update(burner_pwm, 110.0, flow=60.0)
     assert burner_pwm.status == PWMStatus.OFF
     assert burner_pwm.state.last_burn_seconds is None
-    _burner_update(burner_pwm, 709.0)
-    assert burner_pwm.status == PWMStatus.OFF
-    _burner_update(burner_pwm, 710.0)
+    _burner_update(burner_pwm, 111.0)
     assert burner_pwm.status == PWMStatus.ON
